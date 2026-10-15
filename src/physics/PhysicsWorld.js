@@ -13,7 +13,8 @@ const MAX_STEPS_PER_FRAME = 8;
  */
 export class PhysicsWorld {
   static async create() {
-    await RAPIER.init();
+    PhysicsWorld.ready ??= RAPIER.init();
+    await PhysicsWorld.ready;
     return new PhysicsWorld();
   }
 
@@ -153,7 +154,7 @@ export class PhysicsWorld {
       .setRotation({ x: mesh.quaternion.x, y: mesh.quaternion.y, z: mesh.quaternion.z, w: mesh.quaternion.w })
       .setLinearDamping(opts.linearDamping ?? 0.05)
       .setAngularDamping(opts.angularDamping ?? 0.1)
-      .setCanSleep(true);
+      .setCanSleep(opts.canSleep ?? true);
     if (opts.ccd) desc.setCcdEnabled(true);
     const body = this.world.createRigidBody(desc);
 

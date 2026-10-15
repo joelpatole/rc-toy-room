@@ -1,9 +1,7 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { PhysicsWorld } from '../physics/PhysicsWorld.js';
-import { Room, ROOM } from '../world/Room.js';
-import { Props } from '../world/Props.js';
-import { loadDecor } from '../world/Decor.js';
+import { RoomLevel } from '../levels/RoomLevel.js';
+import { ParkLevel } from '../levels/ParkLevel.js';
 import { Vehicle } from '../vehicles/Vehicle.js';
 import { CARS, carById } from '../vehicles/carCatalog.js';
 import { loadCarModels } from '../vehicles/ModelLoader.js';
@@ -21,49 +19,47 @@ const _v = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
+export const LEVELS = [RoomLevel, ParkLevel];
+
+/**
+ * Ground surface behaviour, looked up from the `surface` field of the collider
+ * tag a wheel is resting on. grip scales tyre friction, drag is extra rolling
+ * resistance (m/s²), dust is the particle colour kicked up by spinning tyres.
+ */
+export const SURFACES = {
+  default: { grip: 1, drag: 0 },
+  tiles: { grip: 1.1, drag: 0 },
+  grass: { grip: 0.8, drag: 0.9, dust: [0.35, 0.55, 0.2] },
+  tallgrass: { grip: 0.75, drag: 2.6, dust: [0.4, 0.62, 0.22] },
+  sand: { grip: 0.55, drag: 3.6, dust: [0.86, 0.76, 0.55] },
+  pool: { grip: 1.05, drag: 0 },
+  mud: { grip: 0.6, drag: 1.5, dust: [0.45, 0.35, 0.25] },
+};
+
 export class Game {
   async init() {
     this.ui = new UI();
     this.ui.setLoading(0.05, 'Starting renderer…');
     this.setupRenderer();
-    this.ui.setLoading(0.15, 'Loading physics engine…');
-    this.physics = await PhysicsWorld.create();
-    this.ui.setLoading(0.35, 'Building the room…');
-    await nextFrame();
-    this.room = new Room(this.scene, this.physics);
-    this.ui.setLoading(0.5, 'Placing toys…');
-    await nextFrame();
-    this.props = new Props(this.scene, this.physics, this.room);
-    this.effects = { skids: new SkidMarks(this.scene), particles: new Particles(this.scene) };
-    this.stars = new Collectibles(this.scene, this.room.starSpots, this.effects.particles);
-    this.ui.setLoading(0.55, 'Loading furniture…');
-    await loadDecor(this.room, this.physics, (p) => this.ui.setLoading(0.55 + p * 0.1, 'Loading furniture…'));
-    this.ui.setLoading(0.65, 'Loading car models…');
-    this.glbs = await loadCarModels((p) => this.ui.setLoading(0.65 + p * 0.3, 'Loading car models…'));
-
     this.input = new Input();
     this.audio = new AudioEngine();
-    this.cameraRig = new CameraRig(this.camera, this.renderer.domElement, this.physics);
+    this.cameraRig = new CameraRig(this.camera, this.renderer.domElement);
     this.stunts = new Stunts((title, pts, color, meta) => this.onStunt(title, pts, color, meta));
-    this.missions = new Missions((def) => this.onMission(def));
-
     this.score = 0;
     this.best = Number(localStorage.getItem('rc-best') ?? 0);
-    this.stats = this.freshStats();
     this.selection = this.loadSelection();
-    this.state = 'loading';
     this.elapsed = 0;
     this.missionTimer = 0;
     this.upsideTimer = 0;
+    this.state = 'loading';
+
+    this.ui.setLoading(0.1, 'Loading car models…');
+    this.glbs = await loadCarModels((p) => this.ui.setLoading(0.1 + p * 0.3, 'Loading car models…'));
 
     this.bindUi();
-    this.spawnVehicle();
-    this.physics.onContactForce = (a, b, f) => this.onContactForce(a, b, f);
-
-    this.ui.setLoading(1, 'Ready!');
-    this.ui.renderMissions(this.missions);
     this.clock = new THREE.Timer();
     this.clock.connect(document);
+    await this.loadLevel(this.selection.level, 0.4);
     this.renderer.setAnimationLoop(() => this.frame());
     await new Promise((r) => setTimeout(r, 250));
     this.enterGarage();
@@ -81,47 +77,70 @@ export class Game {
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#cfe3f5');
     this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.02, 60);
     this.camera.position.set(0, 1, 4);
-
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
-
-    const hemi = new THREE.HemisphereLight('#eef6ff', '#8b5a2b', 0.75);
-    this.scene.add(hemi);
-
-    const sun = new THREE.DirectionalLight('#fff4e0', 2.4);
-    sun.position.set(-3, 9, -6);
-    sun.target.position.set(0, 0, 0.5);
-    sun.castShadow = true;
-    const sc = sun.shadow.camera;
-    sc.left = -ROOM.halfX - 0.5; sc.right = ROOM.halfX + 0.5;
-    sc.top = ROOM.halfZ + 2; sc.bottom = -ROOM.halfZ - 2;
-    sc.near = 1; sc.far = 25;
-    sun.shadow.bias = -0.0003;
-    sun.shadow.normalBias = 0.015;
-    this.scene.add(sun, sun.target);
-    this.sun = sun;
-    this.setShadowQuality(localStorage.getItem('rc-shadows') !== 'low');
-
-    const ceiling = new THREE.PointLight('#ffe8c2', 6, 12, 1.4);
-    ceiling.position.set(0, 3.0, 0);
-    this.scene.add(ceiling);
-
     window.addEventListener('resize', () => this.onResize());
     this.onResize();
   }
 
+  /**
+   * Build a level from scratch: fresh scene, fresh physics world, props,
+   * stars, missions and the player's car.
+   */
+  async loadLevel(id, p0 = 0) {
+    const prevState = this.state;
+    this.state = 'loading';
+    this.ui.show('loading');
+    const progress = (p, text) => this.ui.setLoading(p0 + p * (1 - p0), text);
+    progress(0, 'Loading physics engine…');
+    this.disposeLevel();
+
+    this.scene = new THREE.Scene();
+    this.physics = await PhysicsWorld.create();
+    const Level = LEVELS.find((L) => L.id === id) ?? LEVELS[0];
+    this.level = new Level(this);
+    await this.level.build(progress);
+    await nextFrame();
+
+    this.camera.far = this.level.cameraFar ?? 60;
+    this.camera.updateProjectionMatrix();
+    this.setShadowQuality(localStorage.getItem('rc-shadows') !== 'low');
+    this.effects = { skids: new SkidMarks(this.scene), particles: new Particles(this.scene) };
+    this.effects.particles.setViewportHeight(window.innerHeight);
+    this.stars = new Collectibles(this.scene, this.level.starSpots, this.effects.particles);
+    this.missions = new Missions(this.level.missions, (def) => this.onMission(def));
+    this.stats = this.freshStats();
+    this.score = 0;
+    this.cameraRig.setWorld(this.physics, this.level.bounds);
+    this.physics.onContactForce = (a, b, f) => this.onContactForce(a, b, f);
+    this.spawnVehicle();
+    this.stunts.reset();
+    this.ui.resetMissions();
+    this.ui.renderMissions(this.missions);
+    progress(1, 'Ready!');
+    this.state = prevState === 'loading' ? 'loading' : 'garage';
+  }
+
+  disposeLevel() {
+    if (!this.scene) return;
+    this.vehicle = null;
+    this.scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+    });
+    this.physics.eventQueue.free();
+    this.physics.world.free();
+    this.level = null;
+  }
+
   setShadowQuality(high) {
-    const size = high ? 4096 : 1536;
-    this.sun.shadow.mapSize.set(size, size);
-    if (this.sun.shadow.map) {
-      this.sun.shadow.map.dispose();
-      this.sun.shadow.map = null;
+    const sun = this.level?.sun;
+    if (sun) {
+      const size = high ? 4096 : 1536;
+      sun.shadow.mapSize.set(size, size);
+      if (sun.shadow.map) {
+        sun.shadow.map.dispose();
+        sun.shadow.map = null;
+      }
     }
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 2 : 1.25));
     localStorage.setItem('rc-shadows', high ? 'high' : 'low');
@@ -136,26 +155,35 @@ export class Game {
   }
 
   freshStats() {
-    return { goal: false, loopBest: 0, onBed: false, trampHeight: 0, trampMaxY: null,
-      bestAir: 0, flips: 0, topSpeed: 0, bestDrift: 0, chairMoved: 0 };
+    return { bestAir: 0, flips: 0, topSpeed: 0, bestDrift: 0, ...this.level.freshStats() };
   }
 
   loadSelection() {
+    const level = LEVELS.some((L) => L.id === localStorage.getItem('rc-level')) ? localStorage.getItem('rc-level') : LEVELS[0].id;
     try {
       const s = JSON.parse(localStorage.getItem('rc-selection'));
       const car = carById(s?.carId);
-      if (s && car) return { category: car.category, carId: car.id, paint: car.paints.includes(s.paint) ? s.paint : car.paints[0] };
+      if (s && car && car.id === s.carId) return { level, category: car.category, carId: car.id, paint: car.paints.includes(s.paint) ? s.paint : car.paints[0] };
     } catch { /* ignore */ }
-    return { category: 'speed', carId: CARS[0].id, paint: CARS[0].paints[0] };
+    return { level, category: 'speed', carId: CARS[0].id, paint: CARS[0].paints[0] };
   }
 
   saveSelection() {
     localStorage.setItem('rc-selection', JSON.stringify(this.selection));
+    localStorage.setItem('rc-level', this.selection.level);
   }
 
   bindUi() {
     const ui = this.ui;
-    ui.buildGarage(this.selection, {
+    ui.buildGarage(this.selection, LEVELS.map((L) => ({ id: L.id, label: L.label, icon: L.icon })), {
+      onLevel: async (id) => {
+        if (id === this.selection.level || this.state === 'loading') return;
+        this.audio.click();
+        this.selection.level = id;
+        this.saveSelection();
+        await this.loadLevel(id);
+        this.enterGarage();
+      },
       onCategory: (cat) => {
         if (cat === this.selection.category) return;
         const car = CARS.find((c) => c.category === cat);
@@ -180,7 +208,7 @@ export class Game {
     document.getElementById('btn-pause').onclick = () => this.togglePause();
     document.getElementById('p-resume').onclick = () => this.togglePause();
     document.getElementById('p-garage').onclick = () => { this.togglePause(); this.enterGarage(); };
-    document.getElementById('p-reset-room').onclick = () => { this.resetRoom(); this.togglePause(); };
+    document.getElementById('p-reset-room').onclick = () => { this.resetLevel(); this.togglePause(); };
     const shadows = document.getElementById('p-shadows');
     shadows.checked = localStorage.getItem('rc-shadows') !== 'low';
     shadows.onchange = () => this.setShadowQuality(shadows.checked);
@@ -212,7 +240,7 @@ export class Game {
         this.selectCar(CARS.find((c) => c.category === cat).id);
       }
     });
-    window.addEventListener('pointerdown', () => this.audio.unlock(), { once: false });
+    window.addEventListener('pointerdown', () => this.audio.unlock());
     window.addEventListener('keydown', () => this.audio.unlock());
   }
 
@@ -223,7 +251,7 @@ export class Game {
     const spec = carById(this.selection.carId);
     this.vehicle = new Vehicle({
       physics: this.physics, scene: this.scene, spec, paint: this.selection.paint,
-      spawn: this.room.spawn, effects: this.effects, glb: this.glbs[spec.id] ?? null,
+      spawn: this.level.spawn, effects: this.effects, glb: this.glbs[spec.id] ?? null,
     });
     const real = this.vehicle.spec;
     this.carRadius = Math.max(real.body.length, real.wheel.track + real.wheel.width) * 0.5;
@@ -231,7 +259,7 @@ export class Game {
 
   selectCar(id) {
     const car = carById(id);
-    this.selection = { category: car.category, carId: car.id, paint: car.paints[0] };
+    this.selection = { ...this.selection, category: car.category, carId: car.id, paint: car.paints[0] };
     this.spawnVehicle();
     this.ui.renderGarage(this.selection);
     this.saveSelection();
@@ -247,17 +275,17 @@ export class Game {
   resetCar(toSpawn = false) {
     const v = this.vehicle;
     const p = v.position();
-    const outside = Math.abs(p.x) > ROOM.halfX || Math.abs(p.z) > ROOM.halfZ || p.y < -0.2 || p.y > ROOM.height;
+    const b = this.level.bounds;
+    const outside = p.x < b.minX || p.x > b.maxX || p.z < b.minZ || p.z > b.maxZ || p.y < (b.minY ?? -0.2) || p.y > b.maxY;
     if (toSpawn || outside) {
-      v.resetTo(this.room.spawn);
-      this.cameraRig.snap(v);
+      v.resetTo(this.level.spawn);
     } else {
       const fwd = _v.set(1, 0, 0).applyQuaternion(v.quaternion(_q));
       const yaw = Math.atan2(-fwd.z, fwd.x);
       v.reset({ x: p.x, y: p.y + 0.25, z: p.z }, yaw);
     }
     this.stunts.reset();
-    this.loopRide = null;
+    this.level.onCarReset?.();
     this.cameraRig.snap(v);
   }
 
@@ -266,13 +294,14 @@ export class Game {
   enterGarage() {
     this.state = 'garage';
     this.input.enabled = false;
-    this.vehicle.resetTo(this.room.spawn);
+    this.vehicle.resetTo(this.level.spawn);
     this.vehicle.synced.savePrev();
     this.ui.renderGarage(this.selection);
     this.ui.show('garage');
   }
 
   startDriving() {
+    if (this.state !== 'garage') return;
     this.audio.unlock();
     this.state = 'drive';
     this.input.enabled = true;
@@ -305,8 +334,8 @@ export class Game {
     this.ui.setMuted(this.audio.muted);
   }
 
-  resetRoom() {
-    this.props.reset();
+  resetLevel() {
+    this.level.reset();
     this.stars.reset();
     this.missions.reset();
     this.stats = this.freshStats();
@@ -331,6 +360,7 @@ export class Game {
     if (meta.flips || meta.rolls) this.stats.flips++;
     if (meta.airTime) this.stats.bestAir = Math.max(this.stats.bestAir, meta.airTime);
     if (meta.drift) this.stats.bestDrift = Math.max(this.stats.bestDrift, meta.drift);
+    this.level.onStunt?.(meta);
     this.addScore(pts);
     this.ui.stunt(title, pts, color);
     if (pts) this.audio.stunt();
@@ -369,130 +399,30 @@ export class Game {
   fixedStep(dt) {
     const v = this.vehicle;
     const driving = this.state === 'drive';
+
+    // What is under each wheel? → surface grip / drag, and a handle set for level rules
+    const c = v.sim.controller;
+    const ground = new Set();
+    let grip = 0, drag = 0, n = 0;
+    this.surfaceDust = null;
+    for (let i = 0; i < 4; i++) {
+      const gObj = c.wheelGroundObject(i);
+      if (!gObj) continue;
+      ground.add(gObj.handle);
+      const surf = SURFACES[this.physics.colliderTags.get(gObj.handle)?.surface] ?? SURFACES.default;
+      grip += surf.grip;
+      drag += surf.drag;
+      if (surf.dust) this.surfaceDust = surf.dust;
+      n++;
+    }
+    v.sim.surface = n ? { grip: grip / n, drag: drag / n } : { grip: 1, drag: 0 };
+
     v.fixedUpdate(driving ? this.input.state : IDLE, dt);
     if (!driving) return;
     this.stunts.update(v, dt);
-
-    const body = v.sim.body;
-    const c = v.sim.controller;
-    const lv = body.linvel();
-    const t = body.translation();
-    const room = this.room;
-    let onTramp = false, onLoop = false;
-    for (let i = 0; i < 4; i++) {
-      const g = c.wheelGroundObject(i);
-      if (!g) continue;
-      if (g.handle === room.colliders.trampoline.handle) onTramp = true;
-      else if (g.handle === room.colliders.loop.handle) onLoop = true;
-    }
-
-    // Trampoline: springy mat returns more energy than it absorbs (it's a toy trampoline!)
-    this.trampCooldown = Math.max(0, (this.trampCooldown ?? 0) - dt);
-    const nearTramp = Math.hypot(t.x - room.trampoline.center.x, t.z - room.trampoline.center.z) < room.trampoline.radius + 0.05
-      && t.y < room.trampoline.center.y + 0.35;
-    const hSpeed = Math.hypot(lv.x, lv.z);
-    if ((onTramp || nearTramp) && (lv.y < -0.6 || hSpeed > 1) && this.trampCooldown <= 0) {
-      // The mat sinks under the car and throws it back up; repeated bounces build height.
-      const vy = Math.min(5.2, Math.max(-lv.y * 1.12 + 0.7, 0.45 * hSpeed + 1.0));
-      // A sagging mat also nudges you toward its centre
-      const c = room.trampoline.center;
-      body.setLinvel({ x: lv.x * 0.4 + (c.x - t.x) * 2.5, y: vy, z: lv.z * 0.4 + (c.z - t.z) * 2.5 }, true);
-      body.setAngvel({ x: 0, y: body.angvel().y, z: 0 }, true);
-      this.trampCooldown = 0.25;
-      this.stats.trampMaxY = t.y;
-      this.trampRestY = room.trampoline.center.y + v.sim.halfExtents.y + v.spec.physics.rideClearance;
-      this.audio.bounce();
-      for (let i = 0; i < 12; i++) {
-        this.effects.particles.emit(_v.set(t.x, room.trampoline.center.y + 0.01, t.z), { x: (Math.random() - 0.5), y: 0.3, z: (Math.random() - 0.5) }, { color: [1, 1, 1], alpha: 0.4, size: 0.04, life: 0.4 });
-      }
-    }
-    if (this.stats.trampMaxY !== null) {
-      if (lv.y > -0.1) this.stats.trampMaxY = Math.max(this.stats.trampMaxY, t.y);
-      this.stats.trampHeight = Math.max(this.stats.trampHeight, this.stats.trampMaxY - this.trampRestY);
-      if (v.grounded && !onTramp && !nearTramp) this.stats.trampMaxY = null;
-    }
-
-    // Loop: a little Hot-Wheels "magnet" keeps a fast car glued to the track
-    const up = _up.set(0, 1, 0).applyQuaternion(_q.set(body.rotation().x, body.rotation().y, body.rotation().z, body.rotation().w));
-    this.updateLoopRide(dt, onLoop);
-
-    // Booster: spinning wheels fling the car forward along the track
-    if (room.zones.booster.containsPoint(_v.set(t.x, t.y, t.z))) {
-      const dir = room.zones.boosterDir;
-      const along = lv.x * dir.x + lv.z * dir.z;
-      if (along > 0.2 && along < 9) {
-        const add = 9 - along;
-        body.setLinvel({ x: lv.x + dir.x * add, y: lv.y, z: lv.z + dir.z * add }, true);
-        if ((this.boosterSound ?? 0) <= 0) { this.audio.booster(); this.boosterSound = 1; }
-      }
-    }
-    this.boosterSound = Math.max(0, (this.boosterSound ?? 0) - dt);
-
-    // Stats
+    this.level.fixedStep(dt, ground);
     this.stats.topSpeed = Math.max(this.stats.topSpeed, Math.abs(v.speed) * 3.6);
     this.stats.bestDrift = Math.max(this.stats.bestDrift, this.stunts.drift);
-    const bed = room.bed;
-    if (Math.abs(t.x - bed.cx) < bed.w / 2 && Math.abs(t.z - bed.cz) < bed.l / 2 && t.y > 0.55 && v.grounded >= 2) this.stats.onBed = true;
-  }
-
-  /**
-   * Loop guide. Inside the vertical loop the car follows the track centre-line;
-   * its speed is integrated from gravity, motor force and drag along the
-   * tangent, and it only stays attached while the track can still push on it
-   * (v²κ ≥ gravity's pull away from the surface). Too slow → it falls off.
-   */
-  updateLoopRide(dt, onLoop) {
-    const v = this.vehicle;
-    const body = v.sim.body;
-    const L = this.room.loop;
-    const path = L.path;
-    const ride = this.loopRide;
-    const t = body.translation();
-    if (!ride) {
-      const start = path[0].p;
-      const fwd = _v.set(1, 0, 0).applyQuaternion(_q.copy(v.root.quaternion));
-      if (onLoop && Math.abs(t.x - start.x) < 0.15 && t.z < start.z + 0.05 && t.z > start.z - 0.25 && fwd.z < -0.85 && v.speed > 1.5) {
-        this.loopRide = { s: path[0].s, speed: v.speed, idx: 0 };
-      }
-      return;
-    }
-    const p = v.spec.physics;
-    const g = 9.81;
-    // Find segment
-    while (ride.idx < path.length - 2 && path[ride.idx + 1].s < ride.s) ride.idx++;
-    const a = path[ride.idx], b = path[ride.idx + 1];
-    const f = THREE.MathUtils.clamp((ride.s - a.s) / (b.s - a.s), 0, 1);
-    const T = _v.copy(a.t).lerp(b.t, f).normalize();
-    const N = _up.copy(a.n).lerp(b.n, f).normalize();
-    const k = a.k + (b.k - a.k) * f;
-    const throttle = Math.max(0, this.input.state.throttle);
-    const accel = -g * T.y + (throttle * p.engine * (v.boosting ? 1.45 : 1)) / p.mass - 0.012 * ride.speed * ride.speed / p.mass;
-    ride.speed += accel * dt;
-    // Normal force per unit mass the track must supply: v²κ + g·n_y (n points into the loop).
-    const support = ride.speed * ride.speed * k + g * N.y;
-    const detach = support < -0.3 || ride.speed < 0.3;
-    if (detach || ride.s >= path[path.length - 1].s) {
-      const done = !detach;
-      body.setLinvel({ x: T.x * ride.speed, y: T.y * ride.speed, z: T.z * ride.speed }, true);
-      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      this.loopRide = null;
-      if (done) {
-        this.stats.loopBest = 1;
-        this.ui.stunt('➰ Loop the Loop!', 1000, '#ea580c');
-        this.addScore(1000);
-      }
-      return;
-    }
-    ride.s += ride.speed * dt;
-    const pt = a.p.clone().lerp(b.p, f).addScaledVector(N, v.sim.restHeight);
-    const Z = new THREE.Vector3().crossVectors(T, N);
-    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(T, N, Z));
-    body.setTranslation(pt, true);
-    body.setRotation(q, true);
-    body.setLinvel({ x: T.x * ride.speed, y: T.y * ride.speed, z: T.z * ride.speed }, true);
-    const w = ride.speed * k; // pitching around the lateral axis
-    body.setAngvel({ x: Z.x * w, y: Z.y * w, z: Z.z * w }, true);
-    if (Math.abs(T.y) < 0.3 && N.y < -0.8) this.stats.loopBest = Math.max(this.stats.loopBest, 0.5);
   }
 
   // ─────────────────────────── frame ───────────────────────────
@@ -500,24 +430,42 @@ export class Game {
   frame() {
     this.clock.update();
     const dt = Math.min(this.clock.getDelta(), 0.05);
+    if (this.state === 'loading' || !this.vehicle) return;
     if (this.state !== 'paused') {
       this.elapsed += dt;
       this.physics.step(dt, (h) => this.fixedStep(h));
     }
     const v = this.vehicle;
     v.render(dt);
+    this.emitSurfaceDust();
     this.effects.particles.update(this.state === 'paused' ? 0 : dt);
     this.effects.skids.update();
-    this.room.update(dt, this.elapsed);
+    this.level.update(dt, this.elapsed);
 
-    if (this.state === 'garage' || this.state === 'loading') {
+    if (this.state === 'garage') {
       this.cameraRig.updateGarage(v, dt);
       this.audio.updateCar({ speedRatio: 0, throttle: 0, slip: 0, grounded: true, active: false });
     } else {
       this.cameraRig.update(v, dt);
       this.updateGameplay(dt);
     }
+    this.level.afterCamera?.(this.camera);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** Sand / grass flying off the tyres. */
+  emitSurfaceDust() {
+    const dust = this.surfaceDust;
+    if (!dust || this.state !== 'drive') return;
+    const v = this.vehicle;
+    const sp = Math.abs(v.speed);
+    if (sp < 1 || Math.random() > Math.min(0.8, sp / 8)) return;
+    const p = v.root.position;
+    const back = _v.set(-1, 0, 0).applyQuaternion(v.root.quaternion);
+    const pos = { x: p.x + back.x * v.spec.body.length * 0.45, y: p.y - 0.02, z: p.z + back.z * v.spec.body.length * 0.45 };
+    this.effects.particles.emit(pos, { x: back.x * sp * 0.15 + (Math.random() - 0.5) * 0.4, y: 0.4 + Math.random() * 0.5, z: back.z * sp * 0.15 + (Math.random() - 0.5) * 0.4 }, {
+      color: dust, alpha: 0.55, size: 0.035, life: 0.6, grow: 1.2, gravity: 3,
+    });
   }
 
   updateGameplay(dt) {
@@ -536,15 +484,8 @@ export class Game {
     this.missionTimer -= dt;
     if (this.missionTimer <= 0) {
       this.missionTimer = 0.25;
-      const sb = this.props.soccerBall.body.translation();
-      if (this.room.zones.goal.containsPoint(_v.set(sb.x, sb.y, sb.z))) {
-        if (!this.stats.goal) this.ui.stunt('⚽ GOAL!', 0, '#16a34a');
-        this.stats.goal = true;
-      }
-      const chair = this.props.groups.chair[0];
-      const ct = chair.body.translation();
-      this.stats.chairMoved = Math.max(this.stats.chairMoved, Math.hypot(ct.x - chair.home.p.x, ct.z - chair.home.p.z));
-      if (this.state === 'drive') this.missions.update({ props: this.props, stars: this.stars, stats: this.stats });
+      this.level.checkStats();
+      if (this.state === 'drive') this.missions.update({ props: this.level.props, stars: this.stars, stats: this.stats });
       this.ui.renderMissions(this.missions);
     }
 
@@ -561,7 +502,7 @@ export class Game {
       speedKmh: kmh, maxKmh: v.spec.physics.maxSpeed * 3.6 * 1.3, boost: v.boostEnergy, boosting: v.boosting,
       airText: this.stunts.liveStatus, upsideDown: this.upsideTimer > 1.2,
     });
-    this.ui.drawMinimap(this.room, pos, Math.atan2(-fwd.z, fwd.x), this.stars.remaining(), { goal: this.room.zones.goal });
+    this.ui.drawMinimap(this.level, pos, Math.atan2(-fwd.z, fwd.x), this.stars.remaining());
 
     // Audio
     const input = this.state === 'drive' ? this.input.state : IDLE;

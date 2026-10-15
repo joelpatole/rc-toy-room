@@ -1,5 +1,4 @@
 import { CATEGORIES, CARS, carsByCategory } from '../vehicles/carCatalog.js';
-import { ROOM } from '../world/Room.js';
 import { CREDITS, CREDITS_NOTE } from './credits.js';
 
 const $ = (id) => document.getElementById(id);
@@ -54,8 +53,18 @@ export class UI {
    * @param {{category:string, carId:string, paint:string}} sel
    * @param {{onCategory, onCar, onPaint, onDrive}} cb
    */
-  buildGarage(sel, cb) {
+  buildGarage(sel, levels, cb) {
     this.garageCb = cb;
+    const lt = $('level-tabs');
+    lt.innerHTML = '';
+    for (const L of levels) {
+      const b = document.createElement('button');
+      b.className = 'tab level';
+      b.dataset.level = L.id;
+      b.textContent = `${L.icon ?? ''} ${L.label}`;
+      b.addEventListener('click', () => cb.onLevel(L.id));
+      lt.append(b);
+    }
     this.el.tabs.innerHTML = '';
     for (const c of CATEGORIES) {
       const b = document.createElement('button');
@@ -73,6 +82,7 @@ export class UI {
     const cb = this.garageCb;
     const cat = CATEGORIES.find((c) => c.id === sel.category);
     for (const t of this.el.tabs.children) t.classList.toggle('active', t.dataset.cat === sel.category);
+    for (const t of $('level-tabs').children) t.classList.toggle('active', t.dataset.level === sel.level);
     this.el.blurb.textContent = cat.blurb;
     this.el.list.innerHTML = '';
     for (const car of carsByCategory(sel.category)) {
@@ -132,6 +142,11 @@ export class UI {
     this.el.flipHint.classList.toggle('hidden', !upsideDown);
   }
 
+  resetMissions() {
+    this.missionRows = [];
+    this.el.missionsList.innerHTML = '';
+  }
+
   renderMissions(missions) {
     const list = this.el.missionsList;
     if (!this.missionRows.length) {
@@ -180,27 +195,26 @@ export class UI {
 
   // ───────────── minimap ─────────────
 
-  drawMinimap(room, carPos, carHeading, stars, extras) {
+  drawMinimap(level, carPos, carHeading, stars) {
     const ctx = this.mapCtx;
     const W = this.el.minimap.width, H = this.el.minimap.height;
+    const B = level.bounds;
     const pad = 10;
-    const sx = (W - pad * 2) / (ROOM.halfX * 2);
-    const sz = (H - pad * 2) / (ROOM.halfZ * 2);
-    const s = Math.min(sx, sz);
-    const ox = W / 2, oz = H / 2;
+    const s = Math.min((W - pad * 2) / (B.maxX - B.minX), (H - pad * 2) / (B.maxZ - B.minZ));
+    const ox = W / 2 - ((B.minX + B.maxX) / 2) * s, oz = H / 2 - ((B.minZ + B.maxZ) / 2) * s;
     const X = (x) => ox + x * s;
     const Z = (z) => oz + z * s;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(176,122,74,0.35)';
+    ctx.fillStyle = level.mapFloor ?? 'rgba(176,122,74,0.35)';
     ctx.strokeStyle = 'rgba(226,232,240,0.6)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.rect(X(-ROOM.halfX), Z(-ROOM.halfZ), ROOM.halfX * 2 * s, ROOM.halfZ * 2 * s);
+    ctx.rect(X(B.minX), Z(B.minZ), (B.maxX - B.minX) * s, (B.maxZ - B.minZ) * s);
     ctx.fill();
     ctx.stroke();
-    for (const r of room.mapShapes) {
+    for (const r of level.mapShapes) {
       ctx.fillStyle = r.color;
-      ctx.globalAlpha = 0.75;
+      ctx.globalAlpha = r.alpha ?? 0.75;
       if (r.type === 'circle') {
         ctx.beginPath();
         ctx.arc(X(r.x), Z(r.z), r.r * s, 0, Math.PI * 2);
@@ -210,27 +224,13 @@ export class UI {
       }
     }
     ctx.globalAlpha = 1;
-    // loop track
-    ctx.strokeStyle = '#ff6a13';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(X(room.loop.x0), Z(5.25));
-    ctx.lineTo(X(room.loop.x0), Z(room.loop.z0));
-    ctx.lineTo(X(room.loop.x0 + room.loop.off), Z(room.loop.exitZ));
-    ctx.lineTo(X(room.loop.x0 + room.loop.off), Z(1.0));
-    ctx.stroke();
+    level.drawMap?.(ctx, X, Z, s);
     // stars
     ctx.fillStyle = '#ffd23f';
     for (const st of stars) {
       ctx.beginPath();
       ctx.arc(X(st.base.x), Z(st.base.z), 3, 0, Math.PI * 2);
       ctx.fill();
-    }
-    if (extras?.goal) {
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 1.5;
-      const g = extras.goal;
-      ctx.strokeRect(X(g.min.x), Z(g.min.z), (g.max.x - g.min.x) * s, (g.max.z - g.min.z) * s);
     }
     // car arrow
     ctx.save();

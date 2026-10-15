@@ -96,6 +96,8 @@ export class VehiclePhysics {
 
     this.steer = 0;
     this.boosting = false;
+    /** Ground surface under the wheels (set by the game each step). */
+    this.surface = { grip: 1, drag: 0 };
     this.lastDt = 1 / 120;
   }
 
@@ -163,17 +165,38 @@ export class VehiclePhysics {
     } else {
       brake = brakeImpulse(1.2); // rolling resistance / motor drag
     }
+    // Soft ground (sand, tall grass) adds rolling resistance
+    if (this.surface.drag > 0 && grounded) brake += brakeImpulse(this.surface.drag);
 
     for (let i = 0; i < 4; i++) {
       c.setWheelEngineForce(i, engine / 4);
       c.setWheelBrake(i, brake);
     }
     // Handbrake-ish: lighter rear grip while braking hard makes the tail step out.
-    const rearGrip = (input.brake && absV > 2 ? p.grip * 0.55 : p.grip) * GRIP_SCALE;
+    const sg = this.surface.grip;
+    const rearGrip = (input.brake && absV > 2 ? p.grip * 0.55 : p.grip) * GRIP_SCALE * sg;
+    c.setWheelFrictionSlip(0, p.grip * GRIP_SCALE * sg);
+    c.setWheelFrictionSlip(1, p.grip * GRIP_SCALE * sg);
     c.setWheelFrictionSlip(2, rearGrip);
     c.setWheelFrictionSlip(3, rearGrip);
+    for (let i = 0; i < 4; i++) c.setWheelSideFrictionStiffness(i, p.sideStiffness * SIDE_SCALE * Math.min(1, sg + 0.15));
 
     c.updateVehicle(dt);
+
+    // Newton's third law: Rapier's ray-cast controller doesn't push back on what
+    // the wheels stand on, so apply each wheel's suspension force to dynamic
+    // ground bodies (seesaws, planks, boxes you drive onto).
+    for (let i = 0; i < 4; i++) {
+      if (!c.wheelIsInContact(i)) continue;
+      const col = c.wheelGroundObject(i);
+      const gb = col?.parent();
+      if (!gb || !gb.isDynamic()) continue;
+      const f = (c.wheelSuspensionForce(i) ?? 0) * dt;
+      const n = c.wheelContactNormal(i);
+      const pt = c.wheelContactPoint(i);
+      if (!n || !pt || f <= 0) continue;
+      gb.applyImpulseAtPoint({ x: -n.x * f, y: -n.y * f, z: -n.z * f }, pt, true);
+    }
 
     // ── Aerodynamics: drag + downforce (helps speed cars stay planted) ──
     const lv = this.body.linvel();

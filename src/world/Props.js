@@ -2,31 +2,16 @@ import * as THREE from 'three';
 import * as T from './textures.js';
 import { resetBody } from '../physics/PhysicsWorld.js';
 
-/**
- * Dynamic, physically simulated room objects. Each group exposes enough state
- * for the mission system (how many are knocked over / off the desk / etc.).
- */
-export class Props {
-  constructor(scene, physics, room) {
+/** A set of dynamic, physically simulated props with helpers for missions. */
+export class PropSet {
+  constructor(scene, physics, name = 'props') {
     this.scene = scene;
     this.physics = physics;
-    this.room = room;
     this.group = new THREE.Group();
-    this.group.name = 'props';
+    this.group.name = name;
     scene.add(this.group);
     this.all = [];
     this.groups = {};
-
-    this.buildBowling();
-    this.buildDominoes();
-    this.buildJenga();
-    this.buildBlockWall();
-    this.buildCans();
-    this.buildBoxes();
-    this.buildDeskItems();
-    this.buildChair();
-    this.buildBalls();
-    this.buildSoftToys();
   }
 
   add(mesh, shape, opts, groupName) {
@@ -70,6 +55,28 @@ export class Props {
     let n = 0;
     for (const p of this.groups[group] ?? []) if (p.body.translation().y < y) n++;
     return n;
+  }
+}
+
+/**
+ * Dynamic, physically simulated room objects. Each group exposes enough state
+ * for the mission system (how many are knocked over / off the desk / etc.).
+ */
+export class Props extends PropSet {
+  constructor(scene, physics, room) {
+    super(scene, physics);
+    this.room = room;
+
+    this.buildBowling();
+    this.buildDominoes();
+    this.buildJenga();
+    this.buildBlockWall();
+    this.buildCans();
+    this.buildBoxes();
+    this.buildDeskItems();
+    this.buildChair();
+    this.buildBalls();
+    this.buildSoftToys();
   }
 
   // ─────────────────────────── builders ───────────────────────────

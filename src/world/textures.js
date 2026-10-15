@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const cache = new Map();
 
-function canvasTexture(key, w, h, draw, { repeat = [1, 1], srgb = true, aniso = 8 } = {}) {
+export function canvasTexture(key, w, h, draw, { repeat = [1, 1], srgb = true, aniso = 8 } = {}) {
   if (cache.has(key)) return cache.get(key);
   const c = document.createElement('canvas');
   c.width = w;
@@ -20,7 +20,7 @@ function canvasTexture(key, w, h, draw, { repeat = [1, 1], srgb = true, aniso = 
   return tex;
 }
 
-function rand(seed) {
+export function rand(seed) {
   let s = seed >>> 0;
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0;

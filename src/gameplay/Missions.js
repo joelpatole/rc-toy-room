@@ -1,10 +1,13 @@
 /**
- * Room challenges. Each mission reports progress 0…1 from live world state.
+ * Challenges. Each mission reports progress 0…1 from live world state.
  * `ctx` = { props, stars, stats } provided by the Game every check.
+ * Levels compose their list from STAR_MISSION + their own + COMMON_MISSIONS.
  */
-export const MISSIONS = [
-  { id: 'stars', icon: '⭐', title: 'Star Collector', desc: 'Collect every star in the room', reward: 2000,
-    progress: ({ stars }) => stars.collected / stars.total, label: ({ stars }) => `${stars.collected}/${stars.total}` },
+export const STAR_MISSION = { id: 'stars', icon: '⭐', title: 'Star Collector', desc: 'Collect every star', reward: 2000,
+  progress: ({ stars }) => stars.collected / stars.total, label: ({ stars }) => `${stars.collected}/${stars.total}` };
+
+/** Room-specific challenges. */
+export const ROOM_MISSIONS = [
   { id: 'strike', icon: '🎳', title: 'Strike!', desc: 'Knock down all 10 bowling pins', reward: 800,
     progress: ({ props }) => props.countToppled('pins') / 10, label: ({ props }) => `${props.countToppled('pins')}/10` },
   { id: 'dominoes', icon: '🁢', title: 'Domino Effect', desc: 'Topple the whole domino trail', reward: 800,
@@ -29,6 +32,12 @@ export const MISSIONS = [
     progress: ({ stats }) => (stats.onBed ? 1 : 0) },
   { id: 'tramp', icon: '🤸', title: 'Trampoline Pro', desc: 'Bounce 1.2 m high on the trampoline', reward: 800,
     progress: ({ stats }) => Math.min(1, stats.trampHeight / 1.2), label: ({ stats }) => `${stats.trampHeight.toFixed(2)} m` },
+  { id: 'chair', icon: '🪑', title: 'Office Bumper Cars', desc: 'Shove the desk chair 1 m', reward: 400,
+    progress: ({ stats }) => Math.min(1, stats.chairMoved / 1.0) },
+];
+
+/** Shared by every level. */
+export const COMMON_MISSIONS = [
   { id: 'air', icon: '🛫', title: 'Frequent Flyer', desc: 'Stay airborne for 1.2 seconds', reward: 600,
     progress: ({ stats }) => Math.min(1, stats.bestAir / 1.2), label: ({ stats }) => `${stats.bestAir.toFixed(1)} s` },
   { id: 'flip', icon: '🔄', title: 'Flip Master', desc: 'Land a flip or barrel roll', reward: 900,
@@ -37,14 +46,12 @@ export const MISSIONS = [
     progress: ({ stats }) => Math.min(1, stats.topSpeed / 22), label: ({ stats }) => `${Math.round(stats.topSpeed)} km/h` },
   { id: 'drift', icon: '🌀', title: 'Drift King', desc: 'Hold a 2.5 second drift (tap SPACE in a turn)', reward: 600,
     progress: ({ stats }) => Math.min(1, stats.bestDrift / 2.5), label: ({ stats }) => `${stats.bestDrift.toFixed(1)} s` },
-  { id: 'chair', icon: '🪑', title: 'Office Bumper Cars', desc: 'Shove the desk chair 1 m', reward: 400,
-    progress: ({ stats }) => Math.min(1, stats.chairMoved / 1.0) },
 ];
 
 export class Missions {
-  constructor(onComplete) {
+  constructor(defs, onComplete) {
     this.onComplete = onComplete;
-    this.state = MISSIONS.map((m) => ({ def: m, progress: 0, done: false, label: '' }));
+    this.state = defs.map((m) => ({ def: m, progress: 0, done: false, label: '' }));
   }
 
   reset() {

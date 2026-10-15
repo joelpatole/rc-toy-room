@@ -51,11 +51,13 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0.1em 0.45em; margin: 0 
 #garage { background: linear-gradient(90deg, rgba(15,23,42,.85) 0%, rgba(15,23,42,0) 32%, rgba(15,23,42,0) 66%, rgba(15,23,42,.88) 100%); }
 .garage-head { position: absolute; top: 22px; left: 28px; pointer-events: none; }
 .garage-head .sub { margin: 10px 0 0; color: #cbd5e1; font-weight: 600; text-shadow: 0 2px 8px #000; }
-.garage-panel { position: absolute; top: 150px; bottom: 24px; width: min(360px, 34vw); display: flex; flex-direction: column; gap: 14px; }
+.garage-panel { position: absolute; top: 130px; bottom: 24px; width: min(360px, 34vw); display: flex; flex-direction: column; gap: 14px; }
 .garage-panel.left { left: 24px; }
 .garage-panel.right { right: 24px; top: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 22px; backdrop-filter: blur(10px); overflow-y: auto; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--panel); padding: 6px; border-radius: 16px; border: 1px solid var(--line); }
 .tab { font: 800 16px var(--display); letter-spacing: .5px; padding: 12px; border-radius: 12px; border: 0; color: var(--muted); background: transparent; cursor: pointer; }
+.tabs.levels .tab { font-size: 14px; padding: 9px; }
+.tab.level.active { background: linear-gradient(180deg, #fbbf24, #f97316); color: #1c1003; }
 .tab.active[data-cat="speed"] { background: linear-gradient(180deg, #38bdf8, #2563eb); color: white; }
 .tab.active[data-cat="truck"] { background: linear-gradient(180deg, #a3e635, #4d7c0f); color: #0b1a02; }
 .blurb { margin: 0 4px; color: #cbd5e1; font-size: 13px; text-shadow: 0 1px 4px #000; }

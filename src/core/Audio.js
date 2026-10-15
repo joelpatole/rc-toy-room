@@ -165,6 +165,11 @@ export class AudioEngine {
     [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, 0.22, { type: 'square', vol: 0.07, delay: i * 0.11 }));
   }
 
+  splash(strength = 0.5) {
+    this.noise(0.5 + strength * 0.4, { freq: 1400, q: 0.6, vol: 0.12 + strength * 0.25, type: 'bandpass' });
+    this.tone(260, 0.18, { type: 'sine', vol: 0.06 + strength * 0.08, slide: -140 });
+  }
+
   click() {
     this.tone(1200, 0.05, { type: 'triangle', vol: 0.08 });
   }

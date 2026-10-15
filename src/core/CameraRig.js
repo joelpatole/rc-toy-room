@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { ROOM } from '../world/Room.js';
 
 const MODES = [
   { id: 'chase', label: 'Chase Cam' },
@@ -19,9 +18,9 @@ const _dir = new THREE.Vector3();
  * physics ray-cast occlusion avoidance.
  */
 export class CameraRig {
-  constructor(camera, dom, physics) {
+  constructor(camera, dom) {
     this.camera = camera;
-    this.physics = physics;
+    this.bounds = { minX: -7, maxX: 7, minZ: -5.5, maxZ: 5.5, maxY: 3.2 };
     this.modeIndex = Number(localStorage.getItem('rc-cam') ?? 0) % MODES.length;
     this.orbit = { yaw: 0, pitch: 0, dragging: false, lastX: 0, lastY: 0, idle: 0 };
     this.heading = 0;
@@ -46,6 +45,13 @@ export class CameraRig {
       this.orbit.lastY = e.clientY;
       this.orbit.idle = 0;
     });
+  }
+
+  /** Point the rig at a (new) level's physics world and bounds. */
+  setWorld(physics, bounds) {
+    this.physics = physics;
+    this.bounds = bounds;
+    this.pilotPos.set((bounds.minX + bounds.maxX) / 2, 1.55, Math.min(bounds.maxZ - 0.5, 4.6));
   }
 
   get mode() {
@@ -105,8 +111,9 @@ export class CameraRig {
       const maxD = 3.2, minD = 1.4;
       if (d > maxD) this.pilotPos.addScaledVector(flat.normalize(), (d - maxD) * Math.min(1, dt * 1.5));
       else if (d < minD && d > 0.01) this.pilotPos.addScaledVector(flat.normalize(), -(minD - d) * Math.min(1, dt * 1.5));
-      this.pilotPos.x = THREE.MathUtils.clamp(this.pilotPos.x, -ROOM.halfX + 0.4, ROOM.halfX - 0.4);
-      this.pilotPos.z = THREE.MathUtils.clamp(this.pilotPos.z, -ROOM.halfZ + 0.4, ROOM.halfZ - 0.4);
+      const B = this.bounds;
+      this.pilotPos.x = THREE.MathUtils.clamp(this.pilotPos.x, B.minX + 0.4, B.maxX - 0.4);
+      this.pilotPos.z = THREE.MathUtils.clamp(this.pilotPos.z, B.minZ + 0.4, B.maxZ - 0.4);
       this.pos.lerp(this.pilotPos, snap ? 1 : 1 - Math.exp(-dt * 4));
       this.look.lerp(_target, snap ? 1 : 1 - Math.exp(-dt * 10));
       this.camera.fov = 50;
@@ -175,9 +182,10 @@ export class CameraRig {
   }
 
   clampToRoom(v) {
-    v.x = THREE.MathUtils.clamp(v.x, -ROOM.halfX + 0.08, ROOM.halfX - 0.08);
-    v.z = THREE.MathUtils.clamp(v.z, -ROOM.halfZ + 0.08, ROOM.halfZ - 0.08);
-    v.y = THREE.MathUtils.clamp(v.y, 0.04, ROOM.height - 0.1);
+    const B = this.bounds;
+    v.x = THREE.MathUtils.clamp(v.x, B.minX + 0.08, B.maxX - 0.08);
+    v.z = THREE.MathUtils.clamp(v.z, B.minZ + 0.08, B.maxZ - 0.08);
+    v.y = THREE.MathUtils.clamp(v.y, B.camMinY ?? 0.04, B.maxY - 0.1);
   }
 }
 
