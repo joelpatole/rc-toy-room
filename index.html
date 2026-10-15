@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="RC Toy Room — drive real-physics RC supercars and off-road trucks around a giant playroom full of things to smash, climb and jump." />
+  <title>RC Toy Room — Real Physics RC Racer</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+
+    <!-- LOADING -->
+    <section id="loading" class="screen">
+      <div class="loading-card">
+        <div class="logo">RC<span>TOY ROOM</span></div>
+        <div class="bar"><div id="load-bar"></div></div>
+        <p id="load-text">Warming up the batteries…</p>
+      </div>
+    </section>
+
+    <!-- GARAGE -->
+    <section id="garage" class="screen hidden">
+      <header class="garage-head">
+        <div class="logo small">RC<span>TOY ROOM</span></div>
+        <p class="sub">Pick your ride. Real physics. Real mess.</p>
+      </header>
+
+      <aside class="garage-panel left">
+        <nav id="cat-tabs" class="tabs"></nav>
+        <p id="cat-blurb" class="blurb"></p>
+        <ul id="car-list" class="car-list"></ul>
+      </aside>
+
+      <aside class="garage-panel right">
+        <div class="car-title">
+          <span id="car-cat" class="chip"></span>
+          <h2 id="car-name"></h2>
+          <p id="car-tag"></p>
+        </div>
+        <div id="car-stats" class="stats"></div>
+        <div class="paint">
+          <span class="label">Paint</span>
+          <div id="paint-swatches" class="swatches"></div>
+        </div>
+        <button id="btn-drive" class="btn primary big">Drive <kbd>Enter</kbd></button>
+        <div class="controls-card">
+          <div><kbd>↑</kbd><kbd>↓</kbd> Throttle / Reverse</div>
+          <div><kbd>←</kbd><kbd>→</kbd> Steer · roll in air</div>
+          <div><kbd>Space</kbd> Brake (drift in turns)</div>
+          <div><kbd>Shift</kbd> Turbo · <kbd>C</kbd> Camera · <kbd>R</kbd> Reset</div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- HUD -->
+    <section id="hud" class="screen hidden">
+      <div class="hud-top">
+        <div class="hud-stats">
+          <div class="pill"><span class="ic">🏆</span><div><small>Score</small><b id="hud-score">0</b></div></div>
+          <div class="pill"><span class="ic">⭐</span><div><small>Stars</small><b><span id="hud-stars">0</span><i id="hud-stars-total">/0</i></b></div></div>
+          <div class="pill"><span class="ic">🎯</span><div><small>Missions</small><b><span id="hud-missions">0</span><i id="hud-missions-total">/0</i></b></div></div>
+          <div id="air-tag" class="air-tag hidden"></div>
+        </div>
+        <div class="hud-buttons">
+          <button id="btn-garage" class="btn icon" title="Garage">🚗<span>Garage</span></button>
+          <button id="btn-camera" class="btn icon" title="Camera (C)">🎥<span id="cam-label">Chase</span></button>
+          <button id="btn-reset" class="btn icon" title="Reset car (R)">↺<span>Reset</span></button>
+          <button id="btn-sound" class="btn icon" title="Sound (M)">🔊</button>
+          <button id="btn-pause" class="btn icon" title="Pause (Esc)">⏸</button>
+        </div>
+      </div>
+
+      <div id="missions" class="missions collapsed">
+        <button id="missions-toggle" class="missions-head">🎯 Room Challenges <span id="missions-count"></span><i>▾</i></button>
+        <ul id="missions-list"></ul>
+      </div>
+
+      <div id="stunt-feed" class="stunt-feed"></div>
+      <div id="toast" class="toast hidden"></div>
+      <div id="flip-hint" class="flip-hint hidden">Upside down? Press <kbd>R</kbd> to flip back</div>
+
+      <div class="hud-bottom">
+        <canvas id="minimap" width="220" height="172"></canvas>
+        <div id="hint" class="hint">
+          <kbd>↑↓←→</kbd> drive · <kbd>Space</kbd> brake · <kbd>Shift</kbd> turbo · <kbd>C</kbd> camera · drag mouse to look
+        </div>
+        <div class="gauge-wrap">
+          <svg viewBox="0 0 200 200" class="gauge">
+            <path class="g-bg" d="M 34 150 A 80 80 0 1 1 166 150" />
+            <path id="g-speed" class="g-val" d="M 34 150 A 80 80 0 1 1 166 150" />
+          </svg>
+          <div class="gauge-text"><b id="hud-speed">0</b><small>km/h</small></div>
+          <div class="boost">
+            <small>TURBO</small>
+            <div class="boost-bar"><div id="boost-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Touch controls -->
+      <div id="touch" class="touch">
+        <div class="touch-left">
+          <button data-touch="left" class="tbtn">◀</button>
+          <button data-touch="right" class="tbtn">▶</button>
+        </div>
+        <div class="touch-right">
+          <button data-touch="boost" class="tbtn small boost-btn">TURBO</button>
+          <button data-touch="brake" class="tbtn small brake-btn">BRAKE</button>
+          <button data-touch="rev" class="tbtn rev-btn">REV</button>
+          <button data-touch="gas" class="tbtn gas-btn">GAS</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAUSE -->
+    <section id="pause" class="screen hidden modal">
+      <div class="modal-card">
+        <h2>Paused</h2>
+        <button id="p-resume" class="btn primary">Resume</button>
+        <button id="p-garage" class="btn">Garage</button>
+        <button id="p-reset-room" class="btn">Reset the room</button>
+        <label class="row"><input type="checkbox" id="p-shadows" checked /> High quality shadows</label>
+        <label class="row"><input type="checkbox" id="p-touch" /> Show touch controls</label>
+        <div class="controls-card">
+          <div><kbd>↑</kbd><kbd>↓</kbd> Throttle / Reverse (in air: flip)</div>
+          <div><kbd>←</kbd><kbd>→</kbd> Steer (in air: barrel roll)</div>
+          <div><kbd>Space</kbd> Brake · <kbd>Shift</kbd> Turbo</div>
+          <div><kbd>C</kbd> Camera · <kbd>R</kbd> Reset car · <kbd>M</kbd> Mute</div>
+        </div>
+        <details class="credits">
+          <summary>Credits &amp; licences</summary>
+          <ul id="credits-list"></ul>
+          <p id="credits-note"></p>
+          <p>Engine: three.js (MIT) · Physics: Rapier (Apache-2.0)</p>
+        </details>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

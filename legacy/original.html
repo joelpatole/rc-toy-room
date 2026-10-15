@@ -1,0 +1,1929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RC Toy Room Stunt Racer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Nunito', sans-serif;
+            background-color: #1e293b;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h1, h2, h3, .game-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .interactive {
+            pointer-events: auto;
+        }
+        /* Toy Box Button Styling */
+        .toy-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 6px 0 rgba(0,0,0,0.25), 0 10px 15px rgba(0,0,0,0.2);
+            transform: translateY(0);
+        }
+        .toy-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 rgba(0,0,0,0.25), 0 12px 20px rgba(0,0,0,0.25);
+        }
+        .toy-btn:active, .toy-btn.active-press {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.25), 0 4px 6px rgba(0,0,0,0.15);
+        }
+        .car-card {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .car-card:hover {
+            transform: translateY(-6px) scale(1.02);
+        }
+        .car-card.selected {
+            border-color: #fbbf24;
+            background: rgba(255, 255, 255, 0.98);
+            transform: translateY(-8px) scale(1.04);
+            box-shadow: 0 15px 30px -5px rgba(251, 191, 36, 0.5), 0 8px 0 #d97706;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.3) rotate(-10deg); opacity: 0; }
+            70% { transform: scale(1.1) rotate(3deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-60px) scale(1.25); opacity: 0; }
+        }
+        .stunt-pop {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .stunt-float {
+            animation: floatUp 1.2s ease-out forwards;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(10px);
+            border: 3px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+        .stat-bar-fill {
+            transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- GARAGE / CAR SELECTION OVERLAY -->
+    <div id="garage-screen" class="ui-layer flex flex-col justify-between p-4 md:p-8 bg-gradient-to-b from-slate-900/70 via-transparent to-slate-900/80 transition-opacity duration-500">
+        <!-- Header -->
+        <div class="text-center mt-1 md:mt-2">
+            <div class="inline-block bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 p-1 rounded-3xl shadow-2xl transform -rotate-1">
+                <div class="bg-slate-900 px-6 py-2 md:px-10 md:py-3 rounded-[20px]">
+                    <h1 class="text-3xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-400 to-orange-400 tracking-wide drop-shadow">
+                        <i class="fa-solid fa-gamepad text-amber-400 mr-2"></i>RC TOY ROOM RACER
+                    </h1>
+                </div>
+            </div>
+            <p class="text-white font-bold text-sm md:text-lg mt-2 drop-shadow-md">
+                Pick your remote control car & perform epic bedroom stunts!
+            </p>
+        </div>
+
+        <!-- Bottom Selection & Controls -->
+        <div class="w-full max-w-6xl mx-auto mb-1 md:mb-4">
+            <!-- Car Cards Grid -->
+            <div id="car-cards-container" class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-5 px-2 interactive">
+                <!-- Populated dynamically by JS -->
+            </div>
+
+            <!-- Color Customizer + Start Button -->
+            <div class="mt-4 md:mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-900/85 backdrop-blur-md p-4 rounded-3xl border-2 border-slate-700 interactive shadow-2xl">
+                <div class="flex items-center gap-3">
+                    <span class="text-white font-bold text-sm md:text-base uppercase tracking-wider"><i class="fa-solid fa-palette text-pink-400 mr-2"></i>Custom Paint:</span>
+                    <div id="color-swatches" class="flex gap-2">
+                        <!-- Swatches generated by JS -->
+                    </div>
+                </div>
+
+                <button id="start-game-btn" class="toy-btn w-full sm:w-auto bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-white game-font text-xl md:text-2xl px-10 py-3.5 rounded-2xl border-2 border-emerald-200 flex items-center justify-center gap-3">
+                    <span>DRIVE IN BEDROOM!</span>
+                    <i class="fa-solid fa-play"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- IN-GAME HUD OVERLAY -->
+    <div id="hud-screen" class="ui-layer hidden flex-col justify-between p-3 md:p-6">
+        <!-- Top HUD Bar -->
+        <div class="flex flex-wrap justify-between items-start gap-2 w-full">
+            <!-- Score & Stars -->
+            <div class="flex flex-wrap gap-2 md:gap-4 items-center">
+                <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-400 flex items-center justify-center text-white text-xl shadow-inner">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Stunt Score</div>
+                        <div id="score-display" class="game-font text-2xl md:text-3xl text-slate-800 leading-none">0</div>
+                    </div>
+                </div>
+
+                <div class="glass-panel px-4 py-2 rounded-2xl flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-yellow-400 flex items-center justify-center text-white text-xl shadow-inner">
+                        <i class="fa-solid fa-star"></i>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">Room Stars</div>
+                        <div class="game-font text-2xl md:text-3xl text-slate-800 leading-none">
+                            <span id="stars-display">0</span><span class="text-lg text-slate-400">/15</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active Air / Flip Tracker -->
+                <div id="air-tracker" class="hidden bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-2 rounded-2xl border-2 border-indigo-300 shadow-lg items-center gap-2">
+                    <i class="fa-solid fa-plane-up animate-bounce"></i>
+                    <span id="air-tracker-text" class="game-font text-lg">AIRBORNE!</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons Top Right -->
+            <div class="flex flex-wrap gap-2 interactive">
+                <button id="btn-change-car" class="toy-btn bg-amber-500 hover:bg-amber-400 text-white font-bold px-3.5 py-2.5 rounded-xl border-2 border-amber-200 flex items-center gap-2 text-sm md:text-base">
+                    <i class="fa-solid fa-car-side"></i>
+                    <span class="hidden sm:inline">Garage</span>
+                </button>
+                <button id="btn-camera" class="toy-btn bg-sky-500 hover:bg-sky-400 text-white font-bold px-3.5 py-2.5 rounded-xl border-2 border-sky-200 flex items-center gap-2 text-sm md:text-base" title="Toggle Camera View (C)">
+                    <i class="fa-solid fa-video"></i>
+                    <span id="cam-label" class="hidden sm:inline">Chase Cam</span>
+                </button>
+                <button id="btn-reset" class="toy-btn bg-rose-500 hover:bg-rose-400 text-white font-bold px-3.5 py-2.5 rounded-xl border-2 border-rose-200 flex items-center gap-2 text-sm md:text-base" title="Reset Car Position (R)">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span class="hidden sm:inline">Reset (R)</span>
+                </button>
+                <button id="btn-sound" class="toy-btn bg-purple-600 hover:bg-purple-500 text-white font-bold w-11 h-11 rounded-xl border-2 border-purple-300 flex items-center justify-center text-lg">
+                    <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Center Stunt Notification Area -->
+        <div id="stunt-feed" class="flex flex-col items-center justify-center pointer-events-none my-auto space-y-2">
+            <!-- Dynamic Stunt Popups injected here -->
+        </div>
+
+        <!-- Bottom HUD: Controls Hint + Speedometer + Touch Controls -->
+        <div class="flex flex-col gap-3 w-full">
+            <!-- Mobile / Touch On-Screen Controls -->
+            <div class="flex justify-between items-end w-full lg:hidden interactive px-1">
+                <!-- Steering Left/Right -->
+                <div class="flex gap-3">
+                    <button id="touch-left" class="toy-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-800/80 text-white border-2 border-slate-500 flex items-center justify-center text-2xl active:bg-amber-500">
+                        <i class="fa-solid fa-caret-left"></i>
+                    </button>
+                    <button id="touch-right" class="toy-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-800/80 text-white border-2 border-slate-500 flex items-center justify-center text-2xl active:bg-amber-500">
+                        <i class="fa-solid fa-caret-right"></i>
+                    </button>
+                </div>
+
+                <!-- Pedals & Stunt Actions -->
+                <div class="flex gap-2.5 items-end">
+                    <button id="touch-boost" class="toy-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-orange-400 to-red-600 text-white border-2 border-orange-200 flex flex-col items-center justify-center text-xs font-bold">
+                        <i class="fa-solid fa-fire text-lg"></i>
+                        <span>BOOST</span>
+                    </button>
+                    <button id="touch-jump" class="toy-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 text-white border-2 border-sky-200 flex flex-col items-center justify-center text-xs font-bold">
+                        <i class="fa-solid fa-arrow-up text-lg"></i>
+                        <span>JUMP</span>
+                    </button>
+                    <button id="touch-brake" class="toy-btn w-14 h-16 sm:w-16 sm:h-20 rounded-2xl bg-rose-600/90 text-white border-2 border-rose-300 flex flex-col items-center justify-center text-xs font-bold">
+                        <i class="fa-solid fa-backward-step text-lg"></i>
+                        <span>REV</span>
+                    </button>
+                    <button id="touch-gas" class="toy-btn w-16 h-20 sm:w-20 sm:h-24 rounded-2xl bg-emerald-500/90 text-white border-2 border-emerald-200 flex flex-col items-center justify-center text-sm font-bold">
+                        <i class="fa-solid fa-gauge-high text-2xl mb-1"></i>
+                        <span>GAS</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Desktop Controls Bar & Speedometer -->
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-3 w-full">
+                <!-- Controls Helper -->
+                <div class="hidden lg:flex glass-panel px-4 py-2.5 rounded-2xl items-center gap-5 text-xs font-extrabold text-slate-700">
+                    <div class="flex items-center gap-1.5">
+                        <span class="bg-slate-800 text-white px-2 py-1 rounded-md shadow">WASD / Arrows</span>
+                        <span>Drive & Flip in Air</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="bg-sky-600 text-white px-2 py-1 rounded-md shadow">SPACE</span>
+                        <span>Spring Jump</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="bg-orange-500 text-white px-2 py-1 rounded-md shadow">SHIFT</span>
+                        <span>Turbo Boost</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="bg-slate-600 text-white px-2 py-1 rounded-md shadow">Drag Mouse</span>
+                        <span>Orbit Camera</span>
+                    </div>
+                </div>
+
+                <!-- Speed & Boost Meter -->
+                <div class="glass-panel px-5 py-2.5 rounded-2xl flex items-center gap-5 w-full sm:w-auto justify-between sm:justify-end ml-auto">
+                    <!-- Boost Bar -->
+                    <div class="flex flex-col w-32 sm:w-40">
+                        <div class="flex justify-between text-xs font-extrabold text-slate-600 mb-1">
+                            <span><i class="fa-solid fa-bolt text-orange-500 mr-1"></i>TURBO BATTERY</span>
+                            <span id="boost-pct">100%</span>
+                        </div>
+                        <div class="w-full h-3 bg-slate-300 rounded-full overflow-hidden p-0.5 shadow-inner">
+                            <div id="boost-bar" class="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 rounded-full transition-all duration-75" style="width: 100%"></div>
+                        </div>
+                    </div>
+
+                    <div class="h-8 w-0.5 bg-slate-300"></div>
+
+                    <!-- Digital Speed -->
+                    <div class="text-right min-w-[75px]">
+                        <div id="speed-display" class="game-font text-2xl md:text-3xl text-slate-800 leading-none">0</div>
+                        <div class="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">MPH (Scale)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /********************************************************************
+         * 1. RC CAR CATALOG & CONFIGURATION
+         ********************************************************************/
+        const RC_CARS = [
+            {
+                id: 'stunt_buggy',
+                name: 'Neon Blaster',
+                category: 'RC Stunt Buggy',
+                color: '#ff2a5f',
+                secondaryColor: '#fbbf24',
+                wheelRadius: 0.72,
+                wheelWidth: 0.48,
+                chassisHeight: 0.55,
+                maxSpeed: 54,
+                accel: 42,
+                handling: 3.1,
+                jumpForce: 23,
+                desc: 'All-round stunt buggy with high-travel suspension & rear wing.',
+                stats: { speed: 85, handling: 85, jump: 80 }
+            },
+            {
+                id: 'monster_truck',
+                name: 'Crusher XL',
+                category: 'Monster RC Truck',
+                color: '#10b981',
+                secondaryColor: '#3b82f6',
+                wheelRadius: 1.02,
+                wheelWidth: 0.75,
+                chassisHeight: 0.85,
+                maxSpeed: 46,
+                accel: 36,
+                handling: 2.6,
+                jumpForce: 27,
+                desc: 'Massive bouncy tires that climb right over books and blocks!',
+                stats: { speed: 70, handling: 70, jump: 100 }
+            },
+            {
+                id: 'cyber_racer',
+                name: 'Volt Vortex',
+                category: 'Super Drift Coupe',
+                color: '#00f2fe',
+                secondaryColor: '#a855f7',
+                wheelRadius: 0.62,
+                wheelWidth: 0.44,
+                chassisHeight: 0.42,
+                maxSpeed: 64,
+                accel: 50,
+                handling: 3.6,
+                jumpForce: 20,
+                desc: 'Lightning-fast aerodynamic racer built for loop-de-loops.',
+                stats: { speed: 100, handling: 95, jump: 65 }
+            },
+            {
+                id: 'hopper_frog',
+                name: 'Ribbit Rocket',
+                category: 'Spring-Loaded Hopper',
+                color: '#a3e635',
+                secondaryColor: '#f97316',
+                wheelRadius: 0.78,
+                wheelWidth: 0.52,
+                chassisHeight: 0.6,
+                maxSpeed: 50,
+                accel: 44,
+                handling: 3.4,
+                jumpForce: 29,
+                desc: 'Equipped with ultra-springy coils for huge flips & tabletop jumps!',
+                stats: { speed: 78, handling: 90, jump: 98 }
+            }
+        ];
+
+        const PAINT_PALETTE = [
+            '#ff2a5f', '#f97316', '#fbbf24', '#a3e635',
+            '#10b981', '#00f2fe', '#3b82f6', '#8b5cf6',
+            '#ec4899', '#f8fafc', '#1e293b'
+        ];
+
+        /********************************************************************
+         * 2. SYNTHESIZED SOUND ENGINE (Web Audio API - No External Assets)
+         ********************************************************************/
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.engineOsc = null;
+                this.engineGain = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                    this.setupEngineHum();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            setupEngineHum() {
+                if (!this.ctx) return;
+                this.engineOsc = this.ctx.createOscillator();
+                this.engineGain = this.ctx.createGain();
+                this.engineOsc.type = 'sawtooth';
+                this.engineOsc.frequency.value = 65;
+                this.engineGain.gain.value = 0.0;
+
+                // Lowpass filter for warm electric RC whine
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 420;
+
+                this.engineOsc.connect(filter);
+                filter.connect(this.engineGain);
+                this.engineGain.connect(this.ctx.destination);
+                this.engineOsc.start();
+            }
+
+            updateEngine(speedRatio, isBoosting, inGame) {
+                if (!this.ctx || !this.engineGain || this.muted || !inGame) {
+                    if (this.engineGain) this.engineGain.gain.setTargetAtTime(0, this.ctx ? this.ctx.currentTime : 0, 0.1);
+                    return;
+                }
+                const baseFreq = 75 + speedRatio * 210 + (isBoosting ? 90 : 0);
+                const targetGain = Math.min(0.06, 0.012 + speedRatio * 0.035);
+                this.engineOsc.frequency.setTargetAtTime(baseFreq, this.ctx.currentTime, 0.05);
+                this.engineGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.08);
+            }
+
+            playJump() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                const now = this.ctx.currentTime;
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            playStar() {
+                if (this.muted || !this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const start = this.ctx.currentTime + idx * 0.055;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.15, start);
+                    gain.gain.exponentialRampToValueAtTime(0.008, start + 0.22);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.22);
+                });
+            }
+
+            playStuntSuccess() {
+                if (this.muted || !this.ctx) return;
+                const notes = [440, 554.37, 659.25, 880];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    const start = this.ctx.currentTime + idx * 0.06;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.08, start);
+                    gain.gain.exponentialRampToValueAtTime(0.005, start + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.25);
+                });
+            }
+
+            playBump() {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                const now = this.ctx.currentTime;
+                osc.frequency.setValueAtTime(110, now);
+                osc.frequency.exponentialRampToValueAtTime(45, now + 0.12);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        /********************************************************************
+         * 3. GLOBAL GAME STATE & THREE.JS VARIABLES
+         ********************************************************************/
+        let scene, camera, renderer, clock;
+        let gameMode = 'GARAGE'; // 'GARAGE' | 'PLAYING'
+        let selectedCarIndex = 0;
+        let customColor = RC_CARS[0].color;
+
+        // Player RC Car Object & Physics State
+        let rcCarGroup = null;
+        let rcBodyMesh = null;
+        let rcWheelMeshes = [];
+        let flameMesh = null;
+        let antennaTip = null;
+
+        const carPhys = {
+            pos: new THREE.Vector3(0, 2, 15),
+            vel: new THREE.Vector3(0, 0, 0),
+            heading: Math.PI, // Facing towards -Z (center of room)
+            speed: 0,
+            pitch: 0,
+            roll: 0,
+            pitchVel: 0,
+            rollVel: 0,
+            grounded: false,
+            airTime: 0,
+            cumulativePitch: 0,
+            cumulativeRoll: 0,
+            cumulativeYaw: 0,
+            boostEnergy: 100,
+            jumpCooldown: 0,
+            onLoop: false
+        };
+
+        // Environment & Collision Lists
+        const walkableBoxes = [];   // Solid AABBs with flat top surfaces (beds, tables, books, blocks)
+        const rampObjects = [];     // Angled ramps for launching into the air
+        const movableProps = [];    // Soccer balls, beach balls, bowling pins, toy blocks
+        const collectibleStars = []; // Floating collectible stars
+        let loopCenter = new THREE.Vector3(-42, 13.5, -18);
+        const loopRadius = 13.5;
+
+        // Scoring
+        let totalScore = 0;
+        let starsCollected = 0;
+
+        // Input State
+        const keys = {
+            forward: false,
+            backward: false,
+            left: false,
+            right: false,
+            jump: false,
+            boost: false
+        };
+
+        // Camera State
+        let cameraMode = 0; // 0: Chase, 1: High Follow, 2: Dynamic Action
+        const cameraModes = ['Chase Cam', 'High Cam', 'Close Action'];
+        let camOrbitYaw = 0;
+        let camOrbitPitch = 0.25;
+        let isDraggingMouse = false;
+        let prevMouse = { x: 0, y: 0 };
+
+        /********************************************************************
+         * 4. PROCEDURAL TEXTURES (Canvas-generated - Zero external dependencies)
+         ********************************************************************/
+        function createCheckerTexture(c1, c2, size = 64) {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            for (let y = 0; y < 512; y += size) {
+                for (let x = 0; x < 512; x += size) {
+                    ctx.fillStyle = ((x / size + y / size) % 2 === 0) ? c1 : c2;
+                    ctx.fillRect(x, y, size, size);
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createWoodFloorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#d49b6a';
+            ctx.fillRect(0, 0, 512, 512);
+
+            const planks = 8;
+            const pHeight = 512 / planks;
+            for (let i = 0; i < planks; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#d8a172' : '#c88d5d';
+                ctx.fillRect(0, i * pHeight, 512, pHeight - 2);
+                ctx.fillStyle = '#9c673c';
+                ctx.fillRect(0, (i + 1) * pHeight - 2, 512, 2);
+                const jointX = ((i * 173) % 400) + 50;
+                ctx.fillRect(jointX, i * pHeight, 2, pHeight);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(14, 14);
+            return tex;
+        }
+
+        function createRugTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            // Kid's road-map play rug!
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Decorative ponds & grass patches
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(130, 130, 55, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Outer Road Loop
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 52;
+            ctx.strokeRect(65, 65, 382, 382);
+
+            // Middle Cross Road
+            ctx.beginPath();
+            ctx.moveTo(65, 256);
+            ctx.lineTo(447, 256);
+            ctx.stroke();
+
+            // Dashed road lines
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([16, 14]);
+            ctx.strokeRect(65, 65, 382, 382);
+            ctx.beginPath();
+            ctx.moveTo(65, 256);
+            ctx.lineTo(447, 256);
+            ctx.stroke();
+
+            // Border trim
+            ctx.setLineDash([]);
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 14;
+            ctx.strokeRect(7, 7, 498, 498);
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function createBlockLetterTexture(letter, bgColor, textColor = '#ffffff') {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#fde68a';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(20, 20, 216, 216);
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(34, 34, 188, 188);
+            ctx.fillStyle = bgColor;
+            ctx.font = 'bold 130px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(letter, 128, 136);
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        /********************************************************************
+         * 5. BUILD 3D KID'S BEDROOM ENVIRONMENT & OBSTACLES
+         ********************************************************************/
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#87ceeb');
+            scene.fog = new THREE.FogExp2('#87ceeb', 0.0022);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 450);
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            clock = new THREE.Clock();
+
+            // Lights
+            const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x94a3b8, 0.72);
+            scene.add(hemiLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfff7ed, 0.9);
+            sunLight.position.set(55, 95, 45);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 10;
+            sunLight.shadow.camera.far = 260;
+            const d = 95;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            buildKidsBedroom();
+            buildCollectibleStars();
+            spawnRCVehicle(selectedCarIndex);
+        }
+
+        // Helper to register solid AABB boxes (rideable tops + solid sides)
+        function addSolidBox(x, y, z, w, h, d, material, castShadow = true, isTrampoline = false) {
+            const geo = new THREE.BoxGeometry(w, h, d);
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = castShadow;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            walkableBoxes.push({
+                minX: x - w / 2,
+                maxX: x + w / 2,
+                minY: y - h / 2,
+                maxY: y + h / 2,
+                minZ: z - d / 2,
+                maxZ: z + d / 2,
+                isTrampoline: isTrampoline
+            });
+            return mesh;
+        }
+
+        // Helper to create a smooth, driveable wedge ramp
+        // dir: '+Z' means height increases as Z increases; '-Z' means height increases as Z decreases
+        //      '+X' means height increases as X increases; '-X' means height increases as X decreases
+        function addStuntRamp(x, z, w, length, height, dir, colorHex = '#f59e0b', baseY = 0) {
+            const shape = new THREE.Shape();
+            shape.moveTo(0, 0);
+            shape.lineTo(length, 0);
+            shape.lineTo(length, height);
+            shape.closePath();
+
+            const extrudeSettings = { depth: w, bevelEnabled: false };
+            const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+            geo.center();
+
+            const stripeTex = createCheckerTexture(colorHex, '#fbbf24', 64);
+            const mat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.4 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            // Align geometry according to direction
+            if (dir === '-Z') {
+                mesh.rotation.y = Math.PI / 2;
+            } else if (dir === '+Z') {
+                mesh.rotation.y = -Math.PI / 2;
+            } else if (dir === '-X') {
+                mesh.rotation.y = Math.PI;
+            }
+            mesh.position.set(x, baseY + height / 2, z);
+            scene.add(mesh);
+
+            const halfW = (dir === '+Z' || dir === '-Z') ? w / 2 : length / 2;
+            const halfD = (dir === '+Z' || dir === '-Z') ? length / 2 : w / 2;
+
+            rampObjects.push({
+                minX: x - halfW,
+                maxX: x + halfW,
+                minZ: z - halfD,
+                maxZ: z + halfD,
+                baseY: baseY,
+                height: height,
+                dir: dir
+            });
+        }
+
+        function buildKidsBedroom() {
+            // 1. Hardwood Floor
+            const floorGeo = new THREE.PlaneGeometry(180, 180);
+            const floorMat = new THREE.MeshStandardMaterial({
+                map: createWoodFloorTexture(),
+                roughness: 0.65
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // 2. Bedroom Walls & Baseboards
+            const wallMat = new THREE.MeshStandardMaterial({ color: '#e0f2fe', roughness: 0.85 });
+            const baseboardMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 });
+
+            // Back Wall (-Z)
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(180, 75, 2), wallMat);
+            backWall.position.set(0, 37.5, -90);
+            backWall.receiveShadow = true;
+            scene.add(backWall);
+
+            // Front Wall (+Z)
+            const frontWall = new THREE.Mesh(new THREE.BoxGeometry(180, 75, 2), wallMat);
+            frontWall.position.set(0, 37.5, 90);
+            scene.add(frontWall);
+
+            // Left Wall (-X)
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(2, 75, 180), wallMat);
+            leftWall.position.set(-90, 37.5, 0);
+            leftWall.receiveShadow = true;
+            scene.add(leftWall);
+
+            // Right Wall (+X)
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(2, 75, 180), wallMat);
+            rightWall.position.set(90, 37.5, 0);
+            rightWall.receiveShadow = true;
+            scene.add(rightWall);
+
+            // Baseboards
+            const bb1 = new THREE.Mesh(new THREE.BoxGeometry(180, 3, 2.6), baseboardMat);
+            bb1.position.set(0, 1.5, -89);
+            scene.add(bb1);
+
+            // Colorful Wall Posters
+            const posterColors = ['#f43f5e', '#8b5cf6', '#10b981', '#f59e0b'];
+            posterColors.forEach((col, idx) => {
+                const poster = new THREE.Mesh(
+                    new THREE.BoxGeometry(18, 24, 0.5),
+                    new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 })
+                );
+                poster.position.set(-55 + idx * 36, 36, -88.5);
+                scene.add(poster);
+            });
+
+            // 3. Kid's Play Road Rug in Center
+            const rugGeo = new THREE.BoxGeometry(68, 0.25, 68);
+            const rugMat = new THREE.MeshStandardMaterial({ map: createRugTexture(), roughness: 0.9 });
+            const rug = new THREE.Mesh(rugGeo, rugMat);
+            rug.position.set(0, 0.125, 0);
+            rug.receiveShadow = true;
+            scene.add(rug);
+
+            // 4. OVERSIZED KID'S BED (Top-Right Corner) + RULER RAMP UP TO IT!
+            // Bed Frame
+            const woodMat = new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.6 });
+            addSolidBox(58, 4.5, -52, 46, 9, 62, woodMat);
+            // Headboard
+            addSolidBox(58, 15, -81, 46, 22, 4, woodMat);
+            // Bouncy Mattress (Acts as a giant trampoline!)
+            const mattressMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.7 });
+            addSolidBox(58, 11, -50, 44, 4.5, 58, mattressMat, true, true);
+            // Fluffy Pillows
+            const pillowMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 });
+            addSolidBox(48, 14.5, -72, 16, 2.8, 10, pillowMat);
+            addSolidBox(68, 14.5, -72, 16, 2.8, 10, pillowMat);
+
+            // Giant Wooden Ruler Ramp leading right onto the Bed!
+            addStuntRamp(58, -4, 14, 34, 13.2, '-Z', '#eab308', 0);
+
+            // 5. GIANT STACKS OF COLORFUL BOOKS & STAIRCASE TO DESK (Back-Left)
+            const bookColors = ['#ef4444', '#3b82f6', '#10b981', '#a855f7', '#f97316'];
+            // Tiered Book Steps
+            addSolidBox(-15, 1.5, -48, 16, 3, 14, new THREE.MeshStandardMaterial({ color: bookColors[0] }));
+            addSolidBox(-15, 4.5, -62, 16, 3, 14, new THREE.MeshStandardMaterial({ color: bookColors[1] }));
+            addSolidBox(-15, 7.5, -76, 16, 3, 14, new THREE.MeshStandardMaterial({ color: bookColors[2] }));
+            // Ramp up first book stack
+            addStuntRamp(-15, -34, 14, 14, 3.0, '-Z', '#ec4899', 0);
+            // Ramp connecting books
+            addStuntRamp(-15, -55, 12, 12, 3.0, '-Z', '#3b82f6', 3.0);
+            addStuntRamp(-15, -69, 12, 12, 3.0, '-Z', '#10b981', 6.0);
+
+            // 6. CENTER STUNT ARENA: TABLETOP JUMP & OPPOSING RAMPS
+            // Center Cardboard Toy Box Platform
+            const cardboardMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.8 });
+            addSolidBox(0, 3.5, -6, 20, 7, 20, cardboardMat);
+            // South Ramp up to Box
+            addStuntRamp(0, 12, 16, 16, 7.0, '-Z', '#f43f5e', 0);
+            // North Ramp up to Box
+            addStuntRamp(0, -24, 16, 16, 7.0, '+Z', '#f43f5e', 0);
+            // East & West High Kickers
+            addStuntRamp(-18, -6, 14, 16, 7.0, '+X', '#8b5cf6', 0);
+            addStuntRamp(18, -6, 14, 16, 7.0, '-X', '#8b5cf6', 0);
+
+            // 7. HOT-WHEELS STYLE 360 LOOP-DE-LOOP TRACK (Left Side of Room)
+            buildLoopDeLoop(loopCenter.x, loopCenter.z, loopRadius);
+
+            // 8. GIANT COLORED PENCILS BRIDGE & TUNNEL (Front-Left Quadrant)
+            const pencilCols = ['#ef4444', '#eab308', '#22c55e', '#3b82f6'];
+            pencilCols.forEach((col, i) => {
+                const pGroup = new THREE.Group();
+                const bodyGeo = new THREE.CylinderGeometry(1.1, 1.1, 28, 6);
+                const bodyMat = new THREE.MeshStandardMaterial({ color: col });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.rotation.z = Math.PI / 2;
+                pGroup.add(body);
+
+                const tipGeo = new THREE.ConeGeometry(1.1, 3.5, 6);
+                const tipMat = new THREE.MeshStandardMaterial({ color: '#fde68a' });
+                const tip = new THREE.Mesh(tipGeo, tipMat);
+                tip.rotation.z = -Math.PI / 2;
+                tip.position.x = 15.7;
+                pGroup.add(tip);
+
+                pGroup.position.set(-40, 1.1, 32 + i * 2.5);
+                scene.add(pGroup);
+            });
+            // Make the pencil bundle a bumpy mini-platform
+            addSolidBox(-40, 1.1, 35.5, 28, 2.2, 10, new THREE.MeshStandardMaterial({ visible: false }), false);
+            addStuntRamp(-58, 35.5, 10, 8, 2.2, '+X', '#14b8a6', 0);
+            addStuntRamp(-22, 35.5, 10, 8, 2.2, '-X', '#14b8a6', 0);
+
+            // 9. OVERSIZED SKATEBOARD HALF-PIPE / LAUNCHERS (Front-Right Quadrant)
+            addSolidBox(42, 2.2, 42, 28, 4.4, 12, new THREE.MeshStandardMaterial({ color: '#6366f1' }));
+            addStuntRamp(20, 42, 12, 16, 4.4, '+X', '#a855f7', 0);
+            addStuntRamp(64, 42, 12, 16, 4.4, '-X', '#a855f7', 0);
+
+            // 10. DYNAMIC MOVABLE TOYS (Soccer Balls, Beach Balls, ABC Blocks, Bowling Pins)
+            spawnDynamicRoomToys();
+        }
+
+        function buildLoopDeLoop(centerX, centerZ, radius) {
+            const segments = 36;
+            const trackWidth = 11;
+            const trackMat = new THREE.MeshStandardMaterial({ color: '#ff5722', roughness: 0.35 });
+            const railMat = new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.3 });
+
+            for (let i = 0; i < segments; i++) {
+                const angle = (i / segments) * Math.PI * 2;
+                // Offset X slightly along the loop so entry and exit don't collide
+                const xOffset = ((i / segments) - 0.5) * 8.5;
+                const py = radius - Math.cos(angle) * radius + 0.4;
+                const pz = Math.sin(angle) * radius;
+
+                const segGroup = new THREE.Group();
+                const plate = new THREE.Mesh(new THREE.BoxGeometry(trackWidth, 0.7, 3.2), trackMat);
+                plate.castShadow = true;
+                plate.receiveShadow = true;
+                segGroup.add(plate);
+
+                // Side guide rails
+                const leftRail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 3.2), railMat);
+                leftRail.position.set(-trackWidth / 2 + 0.3, 0.7, 0);
+                segGroup.add(leftRail);
+
+                const rightRail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 3.2), railMat);
+                rightRail.position.set(trackWidth / 2 - 0.3, 0.7, 0);
+                segGroup.add(rightRail);
+
+                segGroup.position.set(centerX + xOffset, py, centerZ + pz);
+                segGroup.rotation.x = -angle;
+                scene.add(segGroup);
+            }
+
+            // Entry & Exit Boost Pads Indicator
+            const padGeo = new THREE.PlaneGeometry(trackWidth, 12);
+            const padMat = new THREE.MeshBasicMaterial({
+                map: createCheckerTexture('#22c55e', '#facc15', 64),
+                side: THREE.DoubleSide
+            });
+            const entryPad = new THREE.Mesh(padGeo, padMat);
+            entryPad.rotation.x = -Math.PI / 2;
+            entryPad.position.set(centerX, 0.15, centerZ + 18);
+            scene.add(entryPad);
+        }
+
+        function spawnDynamicRoomToys() {
+            // Giant Soccer Balls & Beach Balls
+            const ballConfigs = [
+                { x: -12, z: 22, r: 3.2, c1: '#ffffff', c2: '#1e293b' },
+                { x: 22, z: 16, r: 3.8, c1: '#f43f5e', c2: '#fde047' },
+                { x: -26, z: -12, r: 3.0, c1: '#38bdf8', c2: '#ffffff' },
+                { x: 18, z: -32, r: 3.5, c1: '#a855f7', c2: '#4ade80' },
+                { x: 54, z: -42, y: 16, r: 2.8, c1: '#fb923c', c2: '#ffffff' } // On the bed!
+            ];
+
+            ballConfigs.forEach(cfg => {
+                const tex = createCheckerTexture(cfg.c1, cfg.c2, 128);
+                const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3 });
+                const mesh = new THREE.Mesh(new THREE.SphereGeometry(cfg.r, 24, 24), mat);
+                const startY = cfg.y || cfg.r;
+                mesh.position.set(cfg.x, startY, cfg.z);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                scene.add(mesh);
+
+                movableProps.push({
+                    mesh: mesh,
+                    radius: cfg.r,
+                    vel: new THREE.Vector3(0, 0, 0),
+                    mass: 1.2,
+                    type: 'ball'
+                });
+            });
+
+            // Giant Knockable ABC Toy Blocks
+            const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+            const blockCols = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b'];
+            for (let i = 0; i < 8; i++) {
+                const size = 3.2;
+                const tex = createBlockLetterTexture(letters[i], blockCols[i % blockCols.length]);
+                const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 });
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), mat);
+                const row = Math.floor(i / 4);
+                const col = i % 4;
+                mesh.position.set(16 + col * 3.6, size / 2 + row * size, -5 + (row * 0.5));
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                scene.add(mesh);
+
+                movableProps.push({
+                    mesh: mesh,
+                    radius: size * 0.65,
+                    vel: new THREE.Vector3(0, 0, 0),
+                    mass: 0.8,
+                    type: 'block',
+                    baseY: size / 2
+                });
+            }
+        }
+
+        function buildCollectibleStars() {
+            // 15 Golden Stars placed on ramps, above jumps, on top of the bed, and inside the loop!
+            const starLocations = [
+                new THREE.Vector3(0, 9.5, -6),      // Above center tabletop box
+                new THREE.Vector3(0, 13.5, -6),     // High above center tabletop
+                new THREE.Vector3(58, 16, -35),     // On top of the Kid's Bed
+                new THREE.Vector3(58, 19, -58),     // Bouncing high on the Bed
+                new THREE.Vector3(58, 8, -10),      // Mid-way up the Bed Ruler Ramp
+                new THREE.Vector3(-15, 13, -76),    // Top of the giant Book Staircase
+                new THREE.Vector3(-42, 24, -18),    // Apex of the 360 Loop-de-Loop!
+                new THREE.Vector3(-42, 13, -4.5),   // Side of the Loop-de-Loop
+                new THREE.Vector3(-40, 4.5, 35.5),  // Above the Colored Pencils Bridge
+                new THREE.Vector3(42, 8.5, 42),     // Above Skateboard Platform
+                new THREE.Vector3(-26, 7.5, -6),    // West Jump Kicker Air
+                new THREE.Vector3(26, 7.5, -6),     // East Jump Kicker Air
+                new THREE.Vector3(-55, 3.5, -55),   // Back Left Corner Drift
+                new THREE.Vector3(0, 3.5, 52),      // Front Center Sprint
+                new THREE.Vector3(-62, 3.5, 12)     // Left Side Run
+            ];
+
+            const starGeo = new THREE.OctahedronGeometry(1.6, 0);
+            const starMat = new THREE.MeshStandardMaterial({
+                color: '#fbbf24',
+                emissive: '#f59e0b',
+                emissiveIntensity: 0.4,
+                metalness: 0.6,
+                roughness: 0.2
+            });
+
+            starLocations.forEach((pos) => {
+                const mesh = new THREE.Mesh(starGeo, starMat.clone());
+                mesh.position.copy(pos);
+                mesh.castShadow = true;
+
+                // Inner glowing ring
+                const ringGeo = new THREE.RingGeometry(1.9, 2.3, 24);
+                const ringMat = new THREE.MeshBasicMaterial({ color: '#fef08a', side: THREE.DoubleSide });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                mesh.add(ring);
+
+                scene.add(mesh);
+                collectibleStars.push({
+                    mesh: mesh,
+                    baseY: pos.y,
+                    collected: false
+                });
+            });
+        }
+
+        /********************************************************************
+         * 6. BUILD DETAILED PROCEDURAL 3D RC CARS
+         ********************************************************************/
+        function spawnRCVehicle(carIndex) {
+            if (rcCarGroup) {
+                scene.remove(rcCarGroup);
+            }
+
+            const carSpec = RC_CARS[carIndex];
+            rcCarGroup = new THREE.Group();
+            rcWheelMeshes = [];
+
+            const primaryMat = new THREE.MeshStandardMaterial({
+                color: customColor,
+                roughness: 0.25,
+                metalness: 0.3
+            });
+            const accentMat = new THREE.MeshStandardMaterial({
+                color: carSpec.secondaryColor,
+                roughness: 0.35
+            });
+            const darkMat = new THREE.MeshStandardMaterial({
+                color: '#1e293b',
+                roughness: 0.7
+            });
+            const glassMat = new THREE.MeshStandardMaterial({
+                color: '#38bdf8',
+                roughness: 0.1,
+                metalness: 0.8
+            });
+
+            // Chassis Base Plate
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.45, 4.4), darkMat);
+            chassis.position.y = carSpec.wheelRadius;
+            chassis.castShadow = true;
+            rcCarGroup.add(chassis);
+
+            // Unique Body Design per Car Type
+            rcBodyMesh = new THREE.Group();
+            rcBodyMesh.position.y = carSpec.wheelRadius + 0.25;
+
+            if (carSpec.id === 'stunt_buggy') {
+                // Sleek Off-Road Buggy Shell + Rear Stunt Wing
+                const mainBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.75, 3.8), primaryMat);
+                mainBody.position.y = 0.35;
+                mainBody.castShadow = true;
+                rcBodyMesh.add(mainBody);
+
+                const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.65, 1.9), glassMat);
+                cockpit.position.set(0, 0.85, -0.2);
+                rcBodyMesh.add(cockpit);
+
+                // Big Rear Spoiler Wing
+                const wingSupportL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8, 0.4), darkMat);
+                wingSupportL.position.set(-0.8, 0.9, 1.65);
+                const wingSupportR = wingSupportL.clone();
+                wingSupportR.position.x = 0.8;
+                const wingPlate = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 0.85), accentMat);
+                wingPlate.position.set(0, 1.3, 1.75);
+                wingPlate.rotation.x = 0.22;
+                rcBodyMesh.add(wingSupportL, wingSupportR, wingPlate);
+
+            } else if (carSpec.id === 'monster_truck') {
+                // High Pickup Cab + Rollbar Lights
+                const cab = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.0, 4.1), primaryMat);
+                cab.position.y = 0.65;
+                cab.castShadow = true;
+                rcBodyMesh.add(cab);
+
+                const cabinTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 2.0), primaryMat);
+                cabinTop.position.set(0, 1.4, -0.2);
+                rcBodyMesh.add(cabinTop);
+
+                const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.65, 1.6), glassMat);
+                windshield.position.set(0, 1.4, -0.35);
+                rcBodyMesh.add(windshield);
+
+                // Roof light bar
+                const lightBar = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.25, 0.3), accentMat);
+                lightBar.position.set(0, 1.95, -0.8);
+                rcBodyMesh.add(lightBar);
+
+            } else if (carSpec.id === 'cyber_racer') {
+                // Low Wide Supercar
+                const lowBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.55, 4.5), primaryMat);
+                lowBody.position.y = 0.25;
+                lowBody.castShadow = true;
+                rcBodyMesh.add(lowBody);
+
+                const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 12), glassMat);
+                canopy.scale.set(1.0, 0.55, 1.6);
+                canopy.position.set(0, 0.55, -0.1);
+                rcBodyMesh.add(canopy);
+
+                const splitter = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.15, 0.6), accentMat);
+                splitter.position.set(0, 0.05, -2.2);
+                rcBodyMesh.add(splitter);
+
+            } else {
+                // Ribbit Rocket Hopper with Giant Bug-Eye Headlights & Visible Springs
+                const dome = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 3.6), primaryMat);
+                dome.position.y = 0.45;
+                dome.castShadow = true;
+                rcBodyMesh.add(dome);
+
+                const topRoof = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.6, 2.1), accentMat);
+                topRoof.position.set(0, 1.0, 0.1);
+                rcBodyMesh.add(topRoof);
+
+                // Pop-up Frog Headlights
+                const eyeGeo = new THREE.SphereGeometry(0.38, 12, 12);
+                const eyeL = new THREE.Mesh(eyeGeo, glassMat);
+                eyeL.position.set(-0.75, 0.95, -1.3);
+                const eyeR = eyeL.clone();
+                eyeR.position.x = 0.75;
+                rcBodyMesh.add(eyeL, eyeR);
+            }
+
+            // Classic Flexible RC Antenna with Glowing Tip
+            const antennaRod = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.03, 0.05, 2.4, 8),
+                new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.8 })
+            );
+            antennaRod.position.set(-0.85, 1.6, 1.3);
+            rcBodyMesh.add(antennaRod);
+
+            antennaTip = new THREE.Mesh(
+                new THREE.SphereGeometry(0.18, 12, 12),
+                new THREE.MeshBasicMaterial({ color: '#facc15' })
+            );
+            antennaTip.position.set(-0.85, 2.8, 1.3);
+            rcBodyMesh.add(antennaTip);
+
+            // Headlight Beams
+            const hlGeo = new THREE.BoxGeometry(0.45, 0.25, 0.1);
+            const hlMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+            const hlL = new THREE.Mesh(hlGeo, hlMat);
+            hlL.position.set(-0.8, 0.35, -2.05);
+            const hlR = hlL.clone();
+            hlR.position.x = 0.8;
+            rcBodyMesh.add(hlL, hlR);
+
+            // Turbo Boost Exhaust Flame Cone
+            const flameGeo = new THREE.ConeGeometry(0.45, 2.2, 12);
+            const flameMat = new THREE.MeshBasicMaterial({ color: '#f97316', transparent: true, opacity: 0.9 });
+            flameMesh = new THREE.Mesh(flameGeo, flameMat);
+            flameMesh.rotation.x = Math.PI / 2;
+            flameMesh.position.set(0, 0.3, 2.9);
+            flameMesh.visible = false;
+            rcBodyMesh.add(flameMesh);
+
+            rcCarGroup.add(rcBodyMesh);
+
+            // 4 Knobby RC Wheels
+            const wheelPositions = [
+                { x: -1.55, z: -1.45, isFront: true },
+                { x: 1.55, z: -1.45, isFront: true },
+                { x: -1.55, z: 1.45, isFront: false },
+                { x: 1.55, z: 1.45, isFront: false }
+            ];
+
+            const tireGeo = new THREE.CylinderGeometry(carSpec.wheelRadius, carSpec.wheelRadius, carSpec.wheelWidth, 20);
+            tireGeo.rotateZ(Math.PI / 2);
+            const tireMat = new THREE.MeshStandardMaterial({ color: '#171717', roughness: 0.9 });
+            const rimGeo = new THREE.CylinderGeometry(carSpec.wheelRadius * 0.55, carSpec.wheelRadius * 0.55, carSpec.wheelWidth + 0.04, 12);
+            rimGeo.rotateZ(Math.PI / 2);
+
+            wheelPositions.forEach(wp => {
+                const wheelPivot = new THREE.Group();
+                wheelPivot.position.set(wp.x, carSpec.wheelRadius, wp.z);
+
+                const tire = new THREE.Mesh(tireGeo, tireMat);
+                tire.castShadow = true;
+                const rim = new THREE.Mesh(rimGeo, accentMat);
+                tire.add(rim);
+
+                wheelPivot.add(tire);
+                rcCarGroup.add(wheelPivot);
+                rcWheelMeshes.push({ pivot: wheelPivot, spinMesh: tire, isFront: wp.isFront });
+            });
+
+            rcCarGroup.position.copy(carPhys.pos);
+            scene.add(rcCarGroup);
+        }
+
+        /********************************************************************
+         * 7. PHYSICS, COLLISIONS, RAMPS & STUNT DETECTION
+         ********************************************************************/
+        function getGroundHeightAt(x, z, currentY) {
+            let highestY = 0; // Floor level
+            let surfaceNormalPitch = 0;
+            let isTrampoline = false;
+
+            // Check solid AABB boxes (beds, books, tabletops)
+            for (let i = 0; i < walkableBoxes.length; i++) {
+                const b = walkableBoxes[i];
+                if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) {
+                    // Only snap to top if car is above or near the top edge
+                    if (currentY >= b.maxY - 2.2 && b.maxY > highestY) {
+                        highestY = b.maxY;
+                        isTrampoline = b.isTrampoline;
+                        surfaceNormalPitch = 0;
+                    }
+                }
+            }
+
+            // Check angled stunt ramps
+            for (let i = 0; i < rampObjects.length; i++) {
+                const r = rampObjects[i];
+                if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
+                    let t = 0;
+                    let rampSlopeAngle = 0;
+                    if (r.dir === '-Z') {
+                        t = (r.maxZ - z) / (r.maxZ - r.minZ);
+                        rampSlopeAngle = Math.atan2(r.height, r.maxZ - r.minZ);
+                    } else if (r.dir === '+Z') {
+                        t = (z - r.minZ) / (r.maxZ - r.minZ);
+                        rampSlopeAngle = Math.atan2(r.height, r.maxZ - r.minZ);
+                    } else if (r.dir === '+X') {
+                        t = (x - r.minX) / (r.maxX - r.minX);
+                        rampSlopeAngle = Math.atan2(r.height, r.maxX - r.minX);
+                    } else if (r.dir === '-X') {
+                        t = (r.maxX - x) / (r.maxX - r.minX);
+                        rampSlopeAngle = Math.atan2(r.height, r.maxX - r.minX);
+                    }
+                    t = Math.max(0, Math.min(1, t));
+                    const rampY = r.baseY + t * r.height;
+                    if (currentY >= rampY - 2.5 && rampY >= highestY) {
+                        highestY = rampY;
+                        surfaceNormalPitch = rampSlopeAngle;
+                        isTrampoline = false;
+                    }
+                }
+            }
+
+            return { height: highestY, slopeAngle: surfaceNormalPitch, isTrampoline: isTrampoline };
+        }
+
+        function resolveHorizontalWalls(pos, vel) {
+            const carRadius = 1.9;
+            // Outer Bedroom Walls
+            const wallLimit = 86.5;
+            if (pos.x < -wallLimit) { pos.x = -wallLimit; vel.x *= -0.4; }
+            if (pos.x > wallLimit) { pos.x = wallLimit; vel.x *= -0.4; }
+            if (pos.z < -wallLimit) { pos.z = -wallLimit; vel.z *= -0.4; }
+            if (pos.z > wallLimit) { pos.z = wallLimit; vel.z *= -0.4; }
+
+            // Solid Box Sides (when car is below the top of the box)
+            for (let i = 0; i < walkableBoxes.length; i++) {
+                const b = walkableBoxes[i];
+                if (pos.y < b.maxY - 1.6 && pos.y + 1.5 > b.minY) {
+                    const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
+                    const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+                    const dx = pos.x - closestX;
+                    const dz = pos.z - closestZ;
+                    const distSq = dx * dx + dz * dz;
+                    if (distSq < carRadius * carRadius && distSq > 0.0001) {
+                        const dist = Math.sqrt(distSq);
+                        const overlap = carRadius - dist;
+                        pos.x += (dx / dist) * overlap;
+                        pos.z += (dz / dist) * overlap;
+                        carPhys.speed *= 0.65;
+                    }
+                }
+            }
+        }
+
+        function updatePhysics(dt) {
+            const spec = RC_CARS[selectedCarIndex];
+            const forwardVec = new THREE.Vector3(-Math.sin(carPhys.heading), 0, -Math.cos(carPhys.heading));
+
+            // 1. Handle Turbo Boost Energy
+            let isBoosting = keys.boost && carPhys.boostEnergy > 2 && (keys.forward || Math.abs(carPhys.speed) > 5);
+            if (isBoosting) {
+                carPhys.boostEnergy = Math.max(0, carPhys.boostEnergy - 32 * dt);
+                flameMesh.visible = true;
+                flameMesh.scale.setScalar(0.85 + Math.random() * 0.4);
+            } else {
+                carPhys.boostEnergy = Math.min(100, carPhys.boostEnergy + 14 * dt);
+                if (flameMesh) flameMesh.visible = false;
+            }
+
+            // 2. Acceleration & Steering
+            const topSpeed = spec.maxSpeed * (isBoosting ? 1.42 : 1.0);
+            const accelRate = spec.accel * (isBoosting ? 1.65 : 1.0);
+
+            if (carPhys.grounded) {
+                if (keys.forward) {
+                    carPhys.speed += accelRate * dt;
+                } else if (keys.backward) {
+                    carPhys.speed -= accelRate * 0.85 * dt;
+                } else {
+                    // Natural rolling resistance
+                    carPhys.speed *= Math.pow(0.18, dt);
+                }
+                carPhys.speed = Math.max(-topSpeed * 0.55, Math.min(topSpeed, carPhys.speed));
+
+                // Steering (proportional to movement or slight pivot)
+                const steerDir = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+                if (Math.abs(carPhys.speed) > 0.8) {
+                    const reverseFactor = carPhys.speed >= 0 ? 1 : -1;
+                    carPhys.heading += steerDir * spec.handling * reverseFactor * dt;
+                }
+
+                carPhys.vel.x = forwardVec.x * carPhys.speed;
+                carPhys.vel.z = forwardVec.z * carPhys.speed;
+
+            } else {
+                // IN THE AIR: Mid-air Stunt Controls (Flips & Rolls!)
+                const pitchInput = (keys.forward ? -1 : 0) + (keys.backward ? 1 : 0);
+                const rollInput = (keys.left ? 1 : 0) + (keys.right ? -1 : 0);
+
+                carPhys.pitchVel += pitchInput * 12.5 * dt;
+                carPhys.rollVel += rollInput * 13.5 * dt;
+                carPhys.pitchVel *= 0.96;
+                carPhys.rollVel *= 0.96;
+
+                carPhys.pitch += carPhys.pitchVel * dt;
+                carPhys.roll += carPhys.rollVel * dt;
+
+                carPhys.cumulativePitch += Math.abs(carPhys.pitchVel * dt);
+                carPhys.cumulativeRoll += Math.abs(carPhys.rollVel * dt);
+            }
+
+            // 3. Spring Jump Ability (Spacebar)
+            if (carPhys.jumpCooldown > 0) carPhys.jumpCooldown -= dt;
+            if (keys.jump && carPhys.grounded && carPhys.jumpCooldown <= 0) {
+                carPhys.vel.y = spec.jumpForce;
+                carPhys.grounded = false;
+                carPhys.jumpCooldown = 0.45;
+                sfx.playJump();
+            }
+
+            // 4. Gravity & Position Integration
+            const gravity = -48;
+            carPhys.vel.y += gravity * dt;
+            carPhys.pos.addScaledVector(carPhys.vel, dt);
+
+            // 5. Special 360 Loop-de-Loop Magnetic Track Assist
+            const inLoopX = Math.abs(carPhys.pos.x - loopCenter.x) < 6.5;
+            const dzLoop = carPhys.pos.z - loopCenter.z;
+            const dyLoop = carPhys.pos.y - loopCenter.y;
+            const distFromLoopCenter = Math.sqrt(dzLoop * dzLoop + dyLoop * dyLoop);
+
+            if (inLoopX && distFromLoopCenter > loopRadius - 3.5 && distFromLoopCenter < loopRadius + 3.0 && Math.abs(carPhys.speed) > 32) {
+                const loopAngle = Math.atan2(dzLoop, -dyLoop);
+                carPhys.pos.y = loopCenter.y - Math.cos(loopAngle) * (loopRadius - 0.6);
+                carPhys.pos.z = loopCenter.z + Math.sin(loopAngle) * (loopRadius - 0.6);
+                carPhys.pitch = loopAngle;
+                carPhys.vel.y = 0;
+                carPhys.grounded = true;
+                if (!carPhys.onLoop && loopAngle > 2.4) {
+                    carPhys.onLoop = true;
+                    awardStunt('360° LOOP-DE-LOOP!', 500, '#f97316');
+                }
+            } else {
+                if (distFromLoopCenter > loopRadius + 5) carPhys.onLoop = false;
+
+                // 6. Standard Ground, Ramp & Trampoline Collision
+                const groundInfo = getGroundHeightAt(carPhys.pos.x, carPhys.pos.z, carPhys.pos.y);
+
+                if (carPhys.pos.y <= groundInfo.height + 0.08 && carPhys.vel.y <= 0) {
+                    // Check if landing from a big jump or flip!
+                    if (!carPhys.grounded && carPhys.airTime > 0.45) {
+                        evaluateLandingStunts();
+                    }
+
+                    carPhys.pos.y = groundInfo.height;
+                    carPhys.grounded = true;
+                    carPhys.airTime = 0;
+                    carPhys.pitchVel = 0;
+                    carPhys.rollVel = 0;
+
+                    if (groundInfo.isTrampoline) {
+                        // Bed Mattress Bounce!
+                        carPhys.vel.y = Math.max(24, Math.abs(carPhys.vel.y) * 0.9);
+                        carPhys.grounded = false;
+                        sfx.playJump();
+                        awardStunt('BED BOUNCE!', 100, '#38bdf8');
+                    } else if (groundInfo.slopeAngle > 0.05) {
+                        // Launching up a stunt ramp!
+                        carPhys.vel.y = Math.max(0, Math.abs(carPhys.speed) * Math.tan(groundInfo.slopeAngle) * 0.92);
+                        carPhys.pitch = THREE.MathUtils.lerp(carPhys.pitch, groundInfo.slopeAngle, 0.35);
+                        carPhys.roll = THREE.MathUtils.lerp(carPhys.roll, 0, 0.35);
+                    } else {
+                        carPhys.vel.y = 0;
+                        carPhys.pitch = THREE.MathUtils.lerp(carPhys.pitch, 0, 0.25);
+                        carPhys.roll = THREE.MathUtils.lerp(carPhys.roll, 0, 0.25);
+                    }
+                } else {
+                    carPhys.grounded = false;
+                    carPhys.airTime += dt;
+                }
+            }
+
+            // 7. Wall & Solid Box Side Collisions
+            resolveHorizontalWalls(carPhys.pos, carPhys.vel);
+
+            // 8. Dynamic Toy Prop Collisions (Soccer balls, ABC blocks)
+            updateMovableProps(dt);
+
+            // 9. Star Collectibles Check
+            updateCollectibleStars(dt);
+
+            // 10. Sync Visual Mesh Transform & Wheel Spin
+            rcCarGroup.position.copy(carPhys.pos);
+            rcCarGroup.rotation.order = 'YXZ';
+            rcCarGroup.rotation.y = carPhys.heading;
+            rcCarGroup.rotation.x = carPhys.pitch;
+            rcCarGroup.rotation.z = carPhys.roll;
+
+            const steerAngle = ((keys.left ? 1 : 0) - (keys.right ? 1 : 0)) * 0.42;
+            rcWheelMeshes.forEach(w => {
+                w.spinMesh.rotation.x -= (carPhys.speed / spec.wheelRadius) * dt;
+                if (w.isFront) {
+                    w.pivot.rotation.y = THREE.MathUtils.lerp(w.pivot.rotation.y, steerAngle, 0.25);
+                }
+            });
+
+            // Update Synthesized Engine Sound
+            sfx.updateEngine(Math.abs(carPhys.speed) / spec.maxSpeed, isBoosting, gameMode === 'PLAYING');
+        }
+
+        function evaluateLandingStunts() {
+            const flips = Math.round(carPhys.cumulativePitch / (Math.PI * 2));
+            const rolls = Math.round(carPhys.cumulativeRoll / (Math.PI * 2));
+
+            let stuntPoints = 0;
+            const labels = [];
+
+            if (flips > 0) {
+                stuntPoints += flips * 250;
+                labels.push(flips > 1 ? `${flips}x FLIP!` : `STUNT FLIP!`);
+            }
+            if (rolls > 0) {
+                stuntPoints += rolls * 250;
+                labels.push(rolls > 1 ? `${rolls}x BARREL ROLL!` : `BARREL ROLL!`);
+            }
+            if (carPhys.airTime > 0.85) {
+                const airBonus = Math.floor(carPhys.airTime * 120);
+                stuntPoints += airBonus;
+                labels.push(`BIG AIR (${carPhys.airTime.toFixed(1)}s)`);
+            }
+
+            if (stuntPoints > 0) {
+                awardStunt(labels.join(' + '), stuntPoints, '#fbbf24');
+            }
+
+            carPhys.cumulativePitch = 0;
+            carPhys.cumulativeRoll = 0;
+        }
+
+        function updateMovableProps(dt) {
+            const carRadius = 2.1;
+            movableProps.forEach(prop => {
+                // Car-to-Prop impact
+                const dx = prop.mesh.position.x - carPhys.pos.x;
+                const dy = prop.mesh.position.y - (carPhys.pos.y + 1.0);
+                const dz = prop.mesh.position.z - carPhys.pos.z;
+                const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                const minDist = carRadius + prop.radius;
+
+                if (dist < minDist && dist > 0.001) {
+                    const nx = dx / dist;
+                    const nz = dz / dist;
+                    const impactSpeed = Math.max(12, Math.abs(carPhys.speed));
+                    prop.vel.x += nx * impactSpeed * 1.15;
+                    prop.vel.z += nz * impactSpeed * 1.15;
+                    prop.vel.y = Math.min(18, 5 + impactSpeed * 0.22);
+
+                    // Push prop out of overlap
+                    const overlap = minDist - dist;
+                    prop.mesh.position.x += nx * overlap;
+                    prop.mesh.position.z += nz * overlap;
+
+                    sfx.playBump();
+                    if (impactSpeed > 32 && Math.random() < 0.45) {
+                        awardStunt(prop.type === 'ball' ? 'SOCCER SMASH!' : 'BLOCK BASHER!', 50, '#a3e635');
+                    }
+                }
+
+                // Integrate Prop Velocity
+                prop.vel.y -= 38 * dt;
+                prop.mesh.position.addScaledVector(prop.vel, dt);
+
+                // Floor & Wall bounce for props
+                const groundInfo = getGroundHeightAt(prop.mesh.position.x, prop.mesh.position.z, prop.mesh.position.y);
+                const minY = groundInfo.height + (prop.type === 'ball' ? prop.radius : prop.baseY);
+
+                if (prop.mesh.position.y <= minY) {
+                    prop.mesh.position.y = minY;
+                    if (Math.abs(prop.vel.y) > 4) {
+                        prop.vel.y *= -0.55;
+                    } else {
+                        prop.vel.y = 0;
+                    }
+                    prop.vel.x *= Math.pow(0.28, dt);
+                    prop.vel.z *= Math.pow(0.28, dt);
+                }
+
+                // Rotate rolling ball
+                if (prop.type === 'ball') {
+                    prop.mesh.rotation.x += (prop.vel.z / prop.radius) * dt;
+                    prop.mesh.rotation.z -= (prop.vel.x / prop.radius) * dt;
+                } else {
+                    prop.mesh.rotation.y += (prop.vel.x * 0.05) * dt;
+                }
+
+                // Keep inside room walls
+                if (Math.abs(prop.mesh.position.x) > 85) {
+                    prop.mesh.position.x = Math.sign(prop.mesh.position.x) * 85;
+                    prop.vel.x *= -0.7;
+                }
+                if (Math.abs(prop.mesh.position.z) > 85) {
+                    prop.mesh.position.z = Math.sign(prop.mesh.position.z) * 85;
+                    prop.vel.z *= -0.7;
+                }
+            });
+        }
+
+        function updateCollectibleStars(dt) {
+            const elapsed = clock.getElapsedTime();
+            collectibleStars.forEach(star => {
+                if (star.collected) return;
+
+                star.mesh.rotation.y += 2.4 * dt;
+                star.mesh.position.y = star.baseY + Math.sin(elapsed * 3.5 + star.baseY) * 0.45;
+
+                const dist = star.mesh.position.distanceTo(carPhys.pos);
+                if (dist < 3.6) {
+                    star.collected = true;
+                    star.mesh.visible = false;
+                    starsCollected++;
+                    document.getElementById('stars-display').textContent = starsCollected;
+                    sfx.playStar();
+                    awardStunt('STAR COLLECTED! ★', 300, '#fde047');
+
+                    if (starsCollected === collectibleStars.length) {
+                        awardStunt('ALL 15 BEDROOM STARS FOUND! 🏆', 2000, '#10b981');
+                    }
+                }
+            });
+        }
+
+        /********************************************************************
+         * 8. UI, STUNT POPUPS & GARAGE SYSTEM
+         ********************************************************************/
+        function awardStunt(title, points, colorHex = '#fbbf24') {
+            totalScore += points;
+            document.getElementById('score-display').textContent = totalScore.toLocaleString();
+            sfx.playStuntSuccess();
+
+            const feed = document.getElementById('stunt-feed');
+            const badge = document.createElement('div');
+            badge.className = 'stunt-pop px-6 py-2 rounded-2xl border-2 border-white shadow-2xl text-center';
+            badge.style.backgroundColor = colorHex;
+            badge.innerHTML = `
+                <div class="game-font text-xl md:text-3xl text-slate-900 drop-shadow-sm">${title}</div>
+                <div class="font-extrabold text-sm md:text-base text-slate-900">+${points} PTS</div>
+            `;
+            feed.appendChild(badge);
+
+            setTimeout(() => {
+                badge.classList.remove('stunt-pop');
+                badge.classList.add('stunt-float');
+                setTimeout(() => badge.remove(), 1100);
+            }, 950);
+        }
+
+        function updateHUD() {
+            const mph = Math.round(Math.abs(carPhys.speed) * 1.4);
+            document.getElementById('speed-display').textContent = mph;
+
+            const boostPct = Math.round(carPhys.boostEnergy);
+            document.getElementById('boost-pct').textContent = `${boostPct}%`;
+            document.getElementById('boost-bar').style.width = `${boostPct}%`;
+
+            const airTracker = document.getElementById('air-tracker');
+            if (!carPhys.grounded && carPhys.airTime > 0.35) {
+                airTracker.classList.remove('hidden');
+                airTracker.classList.add('flex');
+                const flips = Math.floor(carPhys.cumulativePitch / (Math.PI * 1.8));
+                const rolls = Math.floor(carPhys.cumulativeRoll / (Math.PI * 1.8));
+                document.getElementById('air-tracker-text').textContent =
+                    `AIR: ${carPhys.airTime.toFixed(1)}s` +
+                    (flips > 0 ? ` | FLIPS: ${flips}` : '') +
+                    (rolls > 0 ? ` | ROLLS: ${rolls}` : '');
+            } else {
+                airTracker.classList.add('hidden');
+                airTracker.classList.remove('flex');
+            }
+        }
+
+        function renderGarageCards() {
+            const container = document.getElementById('car-cards-container');
+            container.innerHTML = '';
+
+            RC_CARS.forEach((car, idx) => {
+                const isSelected = idx === selectedCarIndex;
+                const card = document.createElement('div');
+                card.className = `car-card cursor-pointer rounded-3xl p-3.5 md:p-5 border-4 transition-all ${
+                    isSelected ? 'selected border-amber-400 bg-white' : 'border-slate-700/80 bg-slate-900/85 text-white hover:border-slate-400'
+                }`;
+
+                const titleColor = isSelected ? 'text-slate-900' : 'text-white';
+                const subColor = isSelected ? 'text-slate-500' : 'text-slate-300';
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-2">
+                        <div>
+                            <div class="text-[10px] md:text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full inline-block mb-1" style="background:${car.color}25; color:${car.color}">
+                                ${car.category}
+                            </div>
+                            <h3 class="game-font text-lg md:text-2xl ${titleColor}">${car.name}</h3>
+                        </div>
+                        <div class="w-8 h-8 rounded-full border-2 border-white shadow-md" style="background:${car.color}"></div>
+                    </div>
+                    <p class="text-xs ${subColor} mb-3 line-clamp-2 hidden sm:block">${car.desc}</p>
+                    <div class="space-y-1.5 text-xs font-bold ${titleColor}">
+                        <div>
+                            <div class="flex justify-between mb-0.5"><span>Top Speed</span><span>${car.stats.speed}%</span></div>
+                            <div class="w-full h-2 bg-slate-300/40 rounded-full overflow-hidden">
+                                <div class="stat-bar-fill h-full bg-rose-500 rounded-full" style="width:${car.stats.speed}%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-0.5"><span>Handling & Drift</span><span>${car.stats.handling}%</span></div>
+                            <div class="w-full h-2 bg-slate-300/40 rounded-full overflow-hidden">
+                                <div class="stat-bar-fill h-full bg-sky-500 rounded-full" style="width:${car.stats.handling}%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-0.5"><span>Jump & Springs</span><span>${car.stats.jump}%</span></div>
+                            <div class="w-full h-2 bg-slate-300/40 rounded-full overflow-hidden">
+                                <div class="stat-bar-fill h-full bg-emerald-500 rounded-full" style="width:${car.stats.jump}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                card.addEventListener('click', () => {
+                    sfx.init();
+                    selectedCarIndex = idx;
+                    customColor = RC_CARS[idx].color;
+                    spawnRCVehicle(selectedCarIndex);
+                    renderGarageCards();
+                    renderColorSwatches();
+                });
+
+                container.appendChild(card);
+            });
+        }
+
+        function renderColorSwatches() {
+            const swatchContainer = document.getElementById('color-swatches');
+            swatchContainer.innerHTML = '';
+            PAINT_PALETTE.forEach(hex => {
+                const btn = document.createElement('button');
+                const active = hex.toLowerCase() === customColor.toLowerCase();
+                btn.className = `w-7 h-7 md:w-8 md:h-8 rounded-full border-2 transition-transform ${
+                    active ? 'border-white scale-125 ring-2 ring-amber-400' : 'border-slate-600 hover:scale-110'
+                }`;
+                btn.style.backgroundColor = hex;
+                btn.addEventListener('click', () => {
+                    customColor = hex;
+                    spawnRCVehicle(selectedCarIndex);
+                    renderColorSwatches();
+                });
+                swatchContainer.appendChild(btn);
+            });
+        }
+
+        function resetCarPosition() {
+            carPhys.pos.set(0, 2.5, 25);
+            carPhys.vel.set(0, 0, 0);
+            carPhys.speed = 0;
+            carPhys.pitch = 0;
+            carPhys.roll = 0;
+            carPhys.pitchVel = 0;
+            carPhys.rollVel = 0;
+            carPhys.heading = 0;
+            camOrbitYaw = 0;
+            sfx.playJump();
+        }
+
+        /********************************************************************
+         * 9. CAMERA SYSTEM & MAIN ANIMATION LOOP
+         ********************************************************************/
+        function updateCamera(dt) {
+            if (gameMode === 'GARAGE') {
+                // Showroom turntable orbit around the RC car
+                const t = clock.getElapsedTime() * 0.65;
+                const radius = 8.2;
+                const targetPos = carPhys.pos.clone().add(new THREE.Vector3(0, 0.8, 0));
+                camera.position.set(
+                    targetPos.x + Math.sin(t) * radius,
+                    targetPos.y + 3.6,
+                    targetPos.z + Math.cos(t) * radius
+                );
+                camera.lookAt(targetPos);
+                return;
+            }
+
+            // IN-GAME CAMERA MODES
+            const configs = [
+                { dist: 11.5, height: 4.8, lookUp: 1.5 }, // Chase Cam
+                { dist: 16.5, height: 9.0, lookUp: 1.2 }, // High Cam
+                { dist: 7.8, height: 3.1, lookUp: 1.2 }   // Close Action
+            ];
+            const cfg = configs[cameraMode];
+
+            const totalYaw = carPhys.heading + camOrbitYaw;
+            const offsetX = Math.sin(totalYaw) * cfg.dist;
+            const offsetZ = Math.cos(totalYaw) * cfg.dist;
+
+            const desiredCamPos = new THREE.Vector3(
+                carPhys.pos.x + offsetX,
+                Math.max(1.8, carPhys.pos.y + cfg.height + camOrbitPitch * 6),
+                carPhys.pos.z + offsetZ
+            );
+
+            // Keep camera inside bedroom walls
+            desiredCamPos.x = Math.max(-87, Math.min(87, desiredCamPos.x));
+            desiredCamPos.z = Math.max(-87, Math.min(87, desiredCamPos.z));
+
+            camera.position.lerp(desiredCamPos, Math.min(1, dt * 8.5));
+
+            const lookTarget = new THREE.Vector3(
+                carPhys.pos.x,
+                carPhys.pos.y + cfg.lookUp,
+                carPhys.pos.z
+            );
+            camera.lookAt(lookTarget);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+
+            if (gameMode === 'PLAYING') {
+                updatePhysics(dt);
+                updateHUD();
+            } else {
+                // Idle wheel & antenna animation in Garage
+                if (rcCarGroup) {
+                    rcCarGroup.position.copy(carPhys.pos);
+                }
+            }
+
+            updateCamera(dt);
+            renderer.render(scene, camera);
+        }
+
+        /********************************************************************
+         * 10. EVENT LISTENERS (Keyboard, Mouse Orbit & Mobile Touch)
+         ********************************************************************/
+        function setupControls() {
+            window.addEventListener('keydown', (e) => {
+                const code = e.code;
+                if (code === 'KeyW' || code === 'ArrowUp') keys.forward = true;
+                if (code === 'KeyS' || code === 'ArrowDown') keys.backward = true;
+                if (code === 'KeyA' || code === 'ArrowLeft') keys.left = true;
+                if (code === 'KeyD' || code === 'ArrowRight') keys.right = true;
+                if (code === 'Space') {
+                    keys.jump = true;
+                    if (gameMode === 'PLAYING') e.preventDefault();
+                }
+                if (code === 'ShiftLeft' || code === 'ShiftRight') keys.boost = true;
+                if (code === 'KeyR' && gameMode === 'PLAYING') resetCarPosition();
+                if (code === 'KeyC' && gameMode === 'PLAYING') cycleCameraMode();
+            });
+
+            window.addEventListener('keyup', (e) => {
+                const code = e.code;
+                if (code === 'KeyW' || code === 'ArrowUp') keys.forward = false;
+                if (code === 'KeyS' || code === 'ArrowDown') keys.backward = false;
+                if (code === 'KeyA' || code === 'ArrowLeft') keys.left = false;
+                if (code === 'KeyD' || code === 'ArrowRight') keys.right = false;
+                if (code === 'Space') keys.jump = false;
+                if (code === 'ShiftLeft' || code === 'ShiftRight') keys.boost = false;
+            });
+
+            // Mouse Drag to Orbit Camera Angle
+            const canvasEl = document.getElementById('canvas-container');
+            canvasEl.addEventListener('mousedown', (e) => {
+                isDraggingMouse = true;
+                prevMouse.x = e.clientX;
+                prevMouse.y = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingMouse || gameMode !== 'PLAYING') return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                prevMouse.x = e.clientX;
+                prevMouse.y = e.clientY;
+                camOrbitYaw -= dx * 0.007;
+                camOrbitPitch = Math.max(-0.2, Math.min(0.85, camOrbitPitch + dy * 0.005));
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDraggingMouse = false;
+            });
+
+            // Touch Controls Binding
+            const bindTouch = (id, keyName) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const start = (ev) => { ev.preventDefault(); sfx.init(); keys[keyName] = true; el.classList.add('active-press'); };
+                const end = (ev) => { ev.preventDefault(); keys[keyName] = false; el.classList.remove('active-press'); };
+                el.addEventListener('touchstart', start, { passive: false });
+                el.addEventListener('touchend', end, { passive: false });
+                el.addEventListener('mousedown', start);
+                el.addEventListener('mouseup', end);
+                el.addEventListener('mouseleave', end);
+            };
+
+            bindTouch('touch-left', 'left');
+            bindTouch('touch-right', 'right');
+            bindTouch('touch-gas', 'forward');
+            bindTouch('touch-brake', 'backward');
+            bindTouch('touch-jump', 'jump');
+            bindTouch('touch-boost', 'boost');
+
+            // UI Buttons
+            document.getElementById('start-game-btn').addEventListener('click', () => {
+                sfx.init();
+                gameMode = 'PLAYING';
+                document.getElementById('garage-screen').classList.add('hidden');
+                const hud = document.getElementById('hud-screen');
+                hud.classList.remove('hidden');
+                hud.classList.add('flex');
+                resetCarPosition();
+            });
+
+            document.getElementById('btn-change-car').addEventListener('click', () => {
+                gameMode = 'GARAGE';
+                sfx.updateEngine(0, false, false);
+                document.getElementById('hud-screen').classList.add('hidden');
+                document.getElementById('hud-screen').classList.remove('flex');
+                document.getElementById('garage-screen').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                resetCarPosition();
+            });
+
+            document.getElementById('btn-camera').addEventListener('click', () => {
+                cycleCameraMode();
+            });
+
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                sfx.init();
+                sfx.muted = !sfx.muted;
+                const icon = document.getElementById('sound-icon');
+                icon.className = sfx.muted ? 'fa-solid fa-volume-xmark' : 'fa-solid fa-volume-high';
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function cycleCameraMode() {
+            cameraMode = (cameraMode + 1) % cameraModes.length;
+            camOrbitYaw = 0;
+            document.getElementById('cam-label').textContent = cameraModes[cameraMode];
+        }
+
+        // Initialize Everything on Window Load
+        window.onload = function () {
+            initThreeScene();
+            renderGarageCards();
+            renderColorSwatches();
+            setupControls();
+            animate();
+        };
+    </script>
+</body>
+</html>

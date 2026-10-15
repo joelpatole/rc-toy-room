@@ -1,0 +1,200 @@
+/**
+ * RC car catalog.
+ *
+ * All units are SI (metres, kilograms, newtons, m/s). Cars are roughly 1:10
+ * scale hobby RC models. Every car's local frame is: +X forward, +Y up,
+ * +Z to the car's right.
+ *
+ * `body` drives the procedural model (used when no GLB is available) and
+ * `model` optionally points at a GLB in /public/models/cars.
+ */
+
+export const CATEGORIES = [
+  { id: 'speed', label: 'Speed', icon: '⚡', blurb: 'Low, light and blisteringly quick on smooth floors.' },
+  { id: 'truck', label: 'Trucks', icon: '⛰', blurb: 'Big wheels, soft suspension. Climb books, crush toys.' },
+];
+
+export const CARS = [
+  // ───────────────────────────── SPEED ─────────────────────────────
+  {
+    id: 'huracan',
+    category: 'speed',
+    name: 'Lamborghini Huracán',
+    tagline: 'V10 wedge of pure acceleration',
+    model: { url: 'models/cars/speed_1.glb', paint: ['body', 'mirrir body', 'mirrir body.001'] },
+    paints: ['#6fae1c', '#ff9800', '#fdd835', '#e53935', '#f5f5f5', '#1e1e1e'],
+    body: {
+      style: 'wedge',
+      length: 0.46, width: 0.2, height: 0.12,
+      cabin: { start: 0.38, end: 0.72, height: 0.045, taper: 0.55 },
+      wing: false, scoop: true,
+    },
+    wheel: { radius: 0.048, width: 0.042, base: 0.27, track: 0.175, frontBias: 0.02 },
+    physics: {
+      mass: 1.55, engine: 12, maxSpeed: 7.6, reverseSpeed: 2.6, brake: 0.9,
+      steer: 0.48, grip: 2.4, sideStiffness: 1.1,
+      suspRest: 0.032, suspTravel: 0.022, stiffness: 260, compression: 12, relaxation: 14,
+      comY: -0.03, rideClearance: 0.016,
+    },
+    stats: { speed: 95, accel: 100, handling: 80, offroad: 25 },
+  },
+  {
+    id: 'gtr',
+    category: 'speed',
+    name: 'Nissan Skyline GT-R',
+    tagline: 'AWD Godzilla — razor-sharp handling',
+    model: { url: 'models/cars/speed_gtr.glb', paint: ['chasis', 'chasis_NONE'] },
+    paints: ['#123fa8', '#e0e0e0', '#c62828', '#ffb300', '#212121'],
+    body: {
+      style: 'fastback',
+      length: 0.45, width: 0.19, height: 0.125,
+      cabin: { start: 0.3, end: 0.8, height: 0.055, taper: 0.7 },
+      wing: true, scoop: false,
+    },
+    wheel: { radius: 0.045, width: 0.04, base: 0.255, track: 0.152, frontBias: 0.0 },
+    physics: {
+      mass: 1.5, engine: 10.4, maxSpeed: 6.9, reverseSpeed: 2.6, brake: 1.0,
+      steer: 0.55, grip: 2.8, sideStiffness: 1.25,
+      suspRest: 0.032, suspTravel: 0.02, stiffness: 280, compression: 13, relaxation: 15,
+      comY: -0.032, rideClearance: 0.016,
+    },
+    stats: { speed: 85, accel: 85, handling: 100, offroad: 30 },
+  },
+  {
+    id: 'f40',
+    category: 'speed',
+    name: 'Ferrari F40',
+    tagline: 'Twin-turbo legend — highest top speed',
+    model: { url: 'models/cars/speed_3.glb', paint: ['bodywork'] },
+    paints: ['#c41a0c', '#ffd400', '#212121', '#1565c0', '#eeeeee'],
+    body: {
+      style: 'wedge',
+      length: 0.47, width: 0.2, height: 0.12,
+      cabin: { start: 0.35, end: 0.7, height: 0.048, taper: 0.6 },
+      wing: false, scoop: true,
+    },
+    wheel: { radius: 0.049, width: 0.042, base: 0.275, track: 0.176, frontBias: 0.01 },
+    physics: {
+      mass: 1.6, engine: 11.2, maxSpeed: 8.3, reverseSpeed: 2.6, brake: 0.9,
+      steer: 0.45, grip: 2.3, sideStiffness: 1.05,
+      suspRest: 0.032, suspTravel: 0.02, stiffness: 260, compression: 12, relaxation: 14,
+      comY: -0.03, rideClearance: 0.016,
+    },
+    stats: { speed: 100, accel: 90, handling: 75, offroad: 20 },
+  },
+  {
+    id: 'mustang',
+    category: 'speed',
+    name: 'Ford Mustang GT',
+    tagline: 'American V8 muscle — born to drift',
+    model: { url: 'models/cars/speed_2.glb', paint: ['Carpaint_Flakes_Ruby'] },
+    paints: ['#b0151b', '#1e88e5', '#ffb300', '#f5f5f5', '#212121'],
+    body: {
+      style: 'bubble',
+      length: 0.45, width: 0.195, height: 0.118,
+      cabin: { start: 0.33, end: 0.74, height: 0.052, taper: 0.62 },
+      wing: true, scoop: false,
+    },
+    wheel: { radius: 0.047, width: 0.04, base: 0.265, track: 0.172, frontBias: 0.01 },
+    physics: {
+      mass: 1.35, engine: 10.4, maxSpeed: 7.3, reverseSpeed: 2.6, brake: 0.85,
+      steer: 0.52, grip: 1.9, sideStiffness: 0.8,
+      suspRest: 0.032, suspTravel: 0.022, stiffness: 250, compression: 12, relaxation: 14,
+      comY: -0.028, rideClearance: 0.016,
+    },
+    stats: { speed: 88, accel: 92, handling: 78, offroad: 30 },
+  },
+
+  // ───────────────────────────── TRUCKS ─────────────────────────────
+  {
+    id: 'l200',
+    category: 'truck',
+    name: 'Mitsubishi L200 Triton',
+    tagline: 'Rugged double-cab — climbs anything',
+    model: { url: 'models/cars/truck_l200.glb', paint: ['M_0136_Charcoal'], wheelScale: 1.35 },
+    paints: ['#2b2b2b', '#b71c1c', '#eceff1', '#1565c0', '#556b2f'],
+    body: {
+      style: 'pickup',
+      length: 0.46, width: 0.2, height: 0.2,
+      cabin: { start: 0.28, end: 0.92, height: 0.075, taper: 0.97 },
+      spare: true, roofRack: false, bed: false, roundLights: true,
+    },
+    wheel: { radius: 0.072, width: 0.055, base: 0.25, track: 0.2, frontBias: 0.0 },
+    physics: {
+      mass: 2.1, engine: 13.6, maxSpeed: 5, reverseSpeed: 2.4, brake: 1.2,
+      steer: 0.55, grip: 3.2, sideStiffness: 1.3,
+      suspRest: 0.06, suspTravel: 0.045, stiffness: 110, compression: 7, relaxation: 9,
+      comY: -0.05, rideClearance: 0.04,
+    },
+    stats: { speed: 60, accel: 80, handling: 80, offroad: 100 },
+  },
+  {
+    id: 'raptor',
+    category: 'truck',
+    name: 'Ford F-150 Raptor',
+    tagline: 'Desert runner — fastest truck',
+    model: { url: 'models/cars/truck_2.glb', wheelScale: 1.3 },
+    paints: [],
+    body: {
+      style: 'pickup',
+      length: 0.52, width: 0.215, height: 0.2,
+      cabin: { start: 0.3, end: 0.62, height: 0.07, taper: 0.88 },
+      bed: true, roofRack: false, roundLights: false,
+    },
+    wheel: { radius: 0.07, width: 0.055, base: 0.31, track: 0.205, frontBias: 0.01 },
+    physics: {
+      mass: 2.3, engine: 14.4, maxSpeed: 5.9, reverseSpeed: 2.4, brake: 1.1,
+      steer: 0.48, grip: 2.9, sideStiffness: 1.15,
+      suspRest: 0.065, suspTravel: 0.05, stiffness: 100, compression: 7, relaxation: 9,
+      comY: -0.05, rideClearance: 0.04,
+    },
+    stats: { speed: 75, accel: 75, handling: 65, offroad: 90 },
+  },
+  {
+    id: 'bigfoot',
+    category: 'truck',
+    name: 'Monster Jeep',
+    tagline: 'Giant tyres, huge air, crushes toys',
+    model: { url: 'models/cars/truck_3.glb', paint: ['Body'] },
+    paints: ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#ffffff'],
+    body: {
+      style: 'pickup',
+      length: 0.42, width: 0.2, height: 0.17,
+      cabin: { start: 0.3, end: 0.62, height: 0.065, taper: 0.88 },
+      bed: true, monster: true, roundLights: false,
+    },
+    wheel: { radius: 0.095, width: 0.075, base: 0.29, track: 0.27, frontBias: 0.0 },
+    physics: {
+      mass: 2.5, engine: 17.6, maxSpeed: 5.3, reverseSpeed: 2.4, brake: 1.2,
+      steer: 0.5, grip: 3.0, sideStiffness: 1.2,
+      suspRest: 0.08, suspTravel: 0.065, stiffness: 80, compression: 6, relaxation: 8,
+      comY: -0.06, rideClearance: 0.07,
+    },
+    stats: { speed: 65, accel: 90, handling: 60, offroad: 95 },
+  },
+  {
+    id: 'rangerover',
+    category: 'truck',
+    name: 'Land Rover Range Rover',
+    tagline: 'Heavy luxury tank — bulldozes everything',
+    model: { url: 'models/cars/truck_4.glb', wheelScale: 1.35 },
+    paints: [],
+    body: {
+      style: 'boxy',
+      length: 0.48, width: 0.21, height: 0.21,
+      cabin: { start: 0.22, end: 0.95, height: 0.08, taper: 0.98 },
+      spare: true, roofRack: true, bed: false, roundLights: true,
+    },
+    wheel: { radius: 0.068, width: 0.055, base: 0.27, track: 0.205, frontBias: 0.0 },
+    physics: {
+      mass: 3.0, engine: 16.8, maxSpeed: 4.8, reverseSpeed: 2.4, brake: 1.3,
+      steer: 0.5, grip: 3.1, sideStiffness: 1.3,
+      suspRest: 0.06, suspTravel: 0.045, stiffness: 110, compression: 7, relaxation: 9,
+      comY: -0.055, rideClearance: 0.04,
+    },
+    stats: { speed: 55, accel: 70, handling: 70, offroad: 95 },
+  },
+];
+
+export const carsByCategory = (cat) => CARS.filter((c) => c.category === cat);
+export const carById = (id) => CARS.find((c) => c.id === id) ?? CARS[0];
