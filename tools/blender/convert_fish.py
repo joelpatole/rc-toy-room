@@ -1,41 +1,51 @@
-"""Pond fish: blender -b --factory-startup -P tools/blender/convert_fish.py -- <in.glb> <out.glb> [preview.png]
-Normalises the fish to length 1 along +x (nose forward, y up in the GLB), centred, with a 1024 px texture."""
-import bpy, sys, math
+"""Pond fish. Normalises a fish to length 1 along +x (nose forward, y up in the GLB), centred, with small textures.
+
+  blender -b --factory-startup -P tools/blender/convert_fish.py -- "Fish Model 3.glb" public/models/fish.glb fish --nose=-y
+  blender -b --factory-startup -P tools/blender/convert_fish.py -- "Fish Model 4 Koi.glb" public/models/koi.glb koi --nose=+x --pose=target_16
+
+--nose  which way the nose points in the source (Blender axes)
+--pose  shape key to use as the rest pose: pick the straightest, the game bends the body itself
+"""
+import argparse, bpy, math, sys
 from mathutils import Matrix, Vector
 
-src, out, *extra = sys.argv[sys.argv.index('--') + 1:]
+ap = argparse.ArgumentParser()
+ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('name')
+ap.add_argument('--nose', choices=['+x', '-x', '+y', '-y'], default='+x')
+ap.add_argument('--pose')
+a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:])
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=src)
+bpy.ops.import_scene.gltf(filepath=a.src)
 o = next(o for o in bpy.data.objects if o.type == 'MESH')
+if o.data.shape_keys:
+    pose = [k.co.copy() for k in o.data.shape_keys.key_blocks[a.pose or 0].data]
+    o.shape_key_clear()
+    for v, c in zip(o.data.vertices, pose):
+        v.co = c
+    # The stored normals belong to the old pose
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    if o.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
+    # Texture seams split the mesh: weld them so the shading runs across (UVs live on the corners)
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(o.data); bm.free()
 o.data.transform(o.matrix_world)
 o.matrix_world = Matrix()
 o.parent = None
-# Source: length along Blender y, nose at -y  ->  nose along +x
-o.data.transform(Matrix.Rotation(math.pi / 2, 4, 'Z'))
+o.data.transform(Matrix.Rotation({'+x': 0, '-y': math.pi / 2, '-x': math.pi, '+y': -math.pi / 2}[a.nose], 4, 'Z'))
 co = [v.co for v in o.data.vertices]
 lo = Vector([min(c[i] for c in co) for i in range(3)])
 hi = Vector([max(c[i] for c in co) for i in range(3)])
 o.data.transform(Matrix.Scale(1 / (hi.x - lo.x), 4) @ Matrix.Translation(-(lo + hi) / 2))
-o.name = o.data.name = 'fish'
+o.name = o.data.name = a.name
 for im in bpy.data.images:
-    if im.size[0] > 1024:
-        im.scale(1024, 1024)
+    limit = 512 if 'normal' in im.name.lower() else 1024
+    if im.size[0] > limit:
+        im.scale(limit, limit)
 print('SIZE', [round(d / (hi.x - lo.x), 3) for d in hi - lo])
-bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_image_format='JPEG', export_jpeg_quality=88, export_animations=False)
-
-if extra:
-    sc = bpy.context.scene
-    dup = [o]
-    for r in ((0, 0, math.pi), (math.pi / 2, 0, 0), (0, 0, math.pi / 2)):
-        d = o.copy(); sc.collection.objects.link(d); d.rotation_euler = r; dup.append(d)
-    for i, d in enumerate(dup):
-        d.location.x = i * 1.15
-    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam)
-    cam.data.type = 'ORTHO'; cam.data.ortho_scale = 4.7
-    cam.location = (1.72, -10, 0); cam.rotation_euler = (math.pi / 2, 0, 0); sc.camera = cam
-    sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.energy = 3
-    sun.rotation_euler = (0.9, 0, 0); sc.collection.objects.link(sun)
-    sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True
-    sc.world.node_tree.nodes['Background'].inputs[0].default_value = (0.5, 0.6, 0.7, 1)
-    sc.render.engine = 'BLENDER_EEVEE_NEXT'; sc.render.resolution_x, sc.render.resolution_y = 1500, 420
-    sc.render.filepath = extra[0]; bpy.ops.render.render(write_still=True)
+bpy.ops.export_scene.gltf(filepath=a.out, export_format='GLB', export_image_format='JPEG', export_jpeg_quality=88, export_animations=False, export_morph=False)
