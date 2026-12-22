@@ -3,7 +3,7 @@ import { loadKit } from '../world/ModelKit.js';
 import { Track } from '../race/Track.js';
 import { TRACKS } from '../race/tracks.js';
 import { TrackWorld, THEMES, skyMaterial } from '../race/TrackWorld.js';
-import { Race, DIFFICULTIES, botSpec } from '../race/Race.js';
+import { Race, DIFFICULTIES, botSpec, raceSpec } from '../race/Race.js';
 import { RaceAI } from '../race/RaceAI.js';
 import { SURFACES } from '../physics/surfaces.js';
 import { Vehicle } from '../vehicles/Vehicle.js';
@@ -112,7 +112,7 @@ class RaceLevel {
       onPad: (car) => { if (car.isPlayer) { g.stats.pads++; g.audio.booster(); g.cameraRig.addShake(0.01); } },
       onRecover: (car) => { if (car.isPlayer) g.cameraRig.snap(car); },
     });
-    const mine = g.vehicle.spec;
+    const mine = g.vehicle.sim.spec = raceSpec(g.vehicle.spec);
     const rivals = CARS.filter((c) => c.category === mine.category && c.id !== mine.id);
     // Lightest models first keeps the draw cost down when a rival has to appear twice
     for (let i = 0; i < BOTS; i++) {
@@ -160,10 +160,15 @@ class RaceLevel {
     g.audio.countBeep(left === 1);
   }
 
+  /** v2: laps from before the race cars were slowed down could never be beaten. */
+  get recordKey() {
+    return `rc-lap-v2-${this.id}`;
+  }
+
   noteLap(time) {
     const g = this.game;
     g.stats.bestLap = Math.min(g.stats.bestLap, time);
-    const key = `rc-lap-${this.id}`;
+    const key = this.recordKey;
     const record = Number(localStorage.getItem(key)) || Infinity;
     if (time < record) localStorage.setItem(key, time.toFixed(3));
     return time < record;
@@ -173,7 +178,7 @@ class RaceLevel {
     if (!car.isPlayer) return;
     const g = this.game;
     const s = g.stats;
-    this.newRecord = this.noteLap(car.laps.at(-1)) || car.best <= Number(localStorage.getItem(`rc-lap-${this.id}`));
+    this.newRecord = this.noteLap(car.laps.at(-1)) || car.best <= Number(localStorage.getItem(this.recordKey));
     s.finished = true;
     s.bestPlace = Math.min(s.bestPlace, car.place);
     if (car.place === 1 && g.selection.difficulty !== 'easy') s.proWin = true;
@@ -223,7 +228,7 @@ class RaceLevel {
     if (this.race) g.ui.updateRace(this.race, dt);
     if (this.resultsAt && elapsed > this.resultsAt) {
       this.resultsAt = null;
-      g.ui.showResults(this.race, { prize: this.prize, record: Number(localStorage.getItem(`rc-lap-${this.id}`)), newRecord: this.newRecord });
+      g.ui.showResults(this.race, { prize: this.prize, record: Number(localStorage.getItem(this.recordKey)), newRecord: this.newRecord });
     }
   }
 
@@ -247,19 +252,19 @@ export class SpeedwayLevel extends RaceLevel {
   static label = 'Toy Speedway';
   static icon = '🏁';
   static blurb = 'Fast banked bends on the lawn. The place to learn racing.';
-  static parLap = 15.6;
+  static parLap = 20.4;
 }
 export class NeonLevel extends RaceLevel {
   static id = 'neon';
   static label = 'Neon Nights';
   static icon = '🌃';
   static blurb = 'A glowing figure-eight with a flyover and four turbo pads.';
-  static parLap = 14.6;
+  static parLap = 19.9;
 }
 export class CanyonLevel extends RaceLevel {
   static id = 'canyon';
   static label = 'Canyon Rally';
   static icon = '🌵';
   static blurb = 'Loose dirt, crests that throw you in the air, long hairpins.';
-  static parLap = 21.8;
+  static parLap = 28.0;
 }

@@ -21,7 +21,7 @@ export class CameraRig {
   constructor(camera, dom) {
     this.camera = camera;
     this.bounds = { minX: -7, maxX: 7, minZ: -5.5, maxZ: 5.5, maxY: 3.2 };
-    this.modeIndex = Number(localStorage.getItem('rc-cam') ?? 0) % MODES.length;
+    this.useSetting('rc-cam');
     this.orbit = { yaw: 0, pitch: 0, dragging: false, lastX: 0, lastY: 0, idle: 0 };
     this.heading = 0;
     this.pos = new THREE.Vector3(0, 1, 4);
@@ -47,8 +47,15 @@ export class CameraRig {
     });
   }
 
+  /** Races remember their own view: the fixed RC Pilot View is hard to race with. */
+  useSetting(key) {
+    this.settingKey = key;
+    this.modeIndex = Number(localStorage.getItem(key) ?? 0) % MODES.length;
+  }
+
   /** Point the rig at a (new) level's physics world and bounds. */
-  setWorld(physics, bounds) {
+  setWorld(physics, bounds, isRace = false) {
+    this.useSetting(isRace ? 'rc-cam-race' : 'rc-cam');
     this.physics = physics;
     this.bounds = bounds;
     this.pilotPos.set((bounds.minX + bounds.maxX) / 2, 1.55, Math.min(bounds.maxZ - 0.5, 4.6));
@@ -60,7 +67,7 @@ export class CameraRig {
 
   cycle() {
     this.modeIndex = (this.modeIndex + 1) % MODES.length;
-    localStorage.setItem('rc-cam', String(this.modeIndex));
+    localStorage.setItem(this.settingKey, String(this.modeIndex));
     this.orbit.yaw = 0;
     this.orbit.pitch = 0;
     return this.mode;

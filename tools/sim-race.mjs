@@ -3,6 +3,10 @@
  *   node tools/sim-race.mjs [track] [difficulty] [races] [playerCar]
  *   node tools/sim-race.mjs --plot > tracks.json
  * The "player" is a human proxy: on/off keys, 60 ms net lag, wobbly aim.
+ * CASUAL=1 makes it a casual player instead: 170 ms late, key taps of at least
+ * 90 ms, less nerve. Use it to judge how controllable the car is (wall = share
+ * of the race spent touching a barrier). HANDSOFF=1 never steers at all, to
+ * check that the steering aid does not drive the race by itself.
  */
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CARS, carById } from '../src/vehicles/carCatalog.js';
@@ -11,7 +15,7 @@ import { Track } from '../src/race/Track.js';
 import { TRACKS } from '../src/race/tracks.js';
 import { RaceAI } from '../src/race/RaceAI.js';
 import { SURFACES } from '../src/physics/surfaces.js';
-import { Race, DIFFICULTIES, botSpec } from '../src/race/Race.js';
+import { Race, DIFFICULTIES, botSpec, raceSpec } from '../src/race/Race.js';
 
 const DT = 1 / 120;
 const IDLE = { throttle: 0, steer: 0, brake: false, boost: false };
@@ -61,6 +65,29 @@ function humanise(ai, rnd) {
   };
 }
 
+/** Casual player: reacts late, holds each key for a while, looks further ahead. */
+function casual(ai, rnd) {
+  const TAP = 0.09, LAG = 0.17;
+  const queue = [];
+  const base = ai.drive.bind(ai);
+  let wander = 0, owed = 0, clock = 0, held = IDLE;
+  ai.drive = (me, cars, dt) => {
+    wander += (rnd() - 0.5) * 0.04 - wander * 0.004;
+    ai.bias = wander * 2;
+    const i = base(me, cars, dt);
+    owed += i.steer * dt;
+    clock -= dt;
+    if (clock <= 0) {
+      clock = TAP * (0.85 + rnd() * 0.5);
+      const steer = owed > TAP * 0.5 ? 1 : owed < -TAP * 0.5 ? -1 : 0;
+      owed = Math.max(-TAP, Math.min(TAP, owed - steer * clock));
+      held = { ...i, throttle: Math.sign(i.throttle), steer };
+    }
+    queue.push(held);
+    return queue.length > LAG / DT ? queue.shift() : IDLE;
+  };
+}
+
 function mulberry(a) {
   return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
@@ -80,10 +107,12 @@ for (const id of ids) {
     track.addColliders(RAPIER, world);
     const race = new Race(track, def.laps, difficulty, { onRecover: (c) => { c.recovered++; if (process.env.TRACE) console.log(`  recover ${c.racer.name} t=${race.time.toFixed(1)} at=${((c.index % track.count) / track.count).toFixed(2)} lat=${c.lat.toFixed(2)} up=${c.sim.up().y.toFixed(2)}`); } });
     const D = DIFFICULTIES[difficulty];
-    const pspec = carById(carId);
+    const pspec = raceSpec(carById(carId));
     const player = race.add(new SimCar(world, pspec), { name: 'YOU', isPlayer: true });
-    player.ai = new RaceAI(track, pspec, { corner: 0.74 + 0.1 * rnd(), seed: n, surfaceGrip: SURFACE.grip, look: 0.09 });
-    if (!process.env.ROBOT) humanise(player.ai, rnd); // ROBOT=1: same driver as the bots, to compare the cars alone
+    player.ai = new RaceAI(track, pspec, { corner: (process.env.CASUAL ? 0.55 : 0.74) + 0.1 * rnd(), seed: n, surfaceGrip: SURFACE.grip, look: process.env.CASUAL ? 0.2 : 0.09 });
+    if (process.env.HANDSOFF) player.ai.drive = () => ({ throttle: 1, steer: 0, brake: false, boost: false });
+    else if (process.env.CASUAL) casual(player.ai, rnd);
+    else if (!process.env.ROBOT) humanise(player.ai, rnd); // ROBOT=1: same driver as the bots, to compare the cars alone
     const pool = CARS.filter((c) => c.category === pspec.category && c.id !== carId);
     for (let i = 0; i < 5; i++) {
       const spec = botSpec(pool[i % pool.length], pspec, difficulty, i);
@@ -91,13 +120,16 @@ for (const id of ids) {
       race.add(new SimCar(world, spec), { name: pool[i % pool.length].id + i, ai });
     }
     const bots = race.racers.slice(1);
+    // Let the test driver use the same steering aid as the game
+    const drive = player.ai.drive.bind(player.ai);
+    player.ai.drive = (me, cars, dt) => race.assist(me, drive(me, cars, dt));
     race.start([...bots.slice(0, 3), player, ...bots.slice(3)]);
-    let t = 0;
-    while (t < 100 && !player.finished && !(race.finishers.length && race.time > race.finishers[0].finishTime + 6)) { race.fixedStep(IDLE, DT, IDLE); world.step(); t += DT; }
+    let t = 0, wall = 0;
+    while (t < 100 && !player.finished && !(race.finishers.length && race.time > race.finishers[0].finishTime + 6)) { race.fixedStep(IDLE, DT, IDLE); world.step(); t += DT; if (Math.abs(player.lat) > track.halfWidth - 0.2) wall += DT; }
     if (player.place === 1) wins++;
     places += player.place;
     const bot = race.standings.find((r) => !r.isPlayer);
-    rows.push(`P${player.place} you ${player.finished ? player.finishTime.toFixed(1) + 's' : `${((track.count * def.laps - player.progress) * track.step).toFixed(0)} m short`} (best ${player.best.toFixed(2)}, rec ${player.recovered}) | best bot ${bot.finished ? bot.finishTime.toFixed(1) : '…'}s (best ${bot.best.toFixed(2)}) | bot rec ${bots.map((b) => b.recovered).join('')}`);
+    rows.push(`P${player.place} you ${player.finished ? player.finishTime.toFixed(1) + 's' : `${((track.count * def.laps - player.progress) * track.step).toFixed(0)} m short`} (best ${player.best.toFixed(2)}, rec ${player.recovered}, wall ${((wall / t) * 100).toFixed(0)}%) | best bot ${bot.finished ? bot.finishTime.toFixed(1) : '…'}s (best ${bot.best.toFixed(2)}) | bot rec ${bots.map((b) => b.recovered).join('')}`);
     world.free();
   }
   console.log(`${id} ${difficulty} ${carId} ${track.length.toFixed(0)}m: proxy wins ${wins}/${racesArg}, average place ${(places / racesArg).toFixed(1)}\n  ${rows.join('\n  ')}`);

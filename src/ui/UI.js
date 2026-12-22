@@ -1,5 +1,5 @@
 import { CATEGORIES, CARS, carsByCategory } from '../vehicles/carCatalog.js';
-import { DIFFICULTIES } from '../race/Race.js';
+import { DIFFICULTIES, raceSpec } from '../race/Race.js';
 import { CREDITS, CREDITS_NOTE } from './credits.js';
 
 const $ = (id) => document.getElementById(id);
@@ -137,7 +137,7 @@ export class UI {
     this.el.stats.innerHTML = Object.entries(labels).map(([k, l]) =>
       `<div class="stat"><span>${l}</span><div class="track"><div class="fill" style="width:${car.stats[k]}%"></div></div><span>${car.stats[k]}</span></div>`,
     ).join('') +
-      `<div class="stat"><span>Real speed</span><b style="grid-column: 2 / 4; color:#f8fafc">${Math.round(car.physics.maxSpeed * 3.6)} km/h · ${car.physics.mass.toFixed(2)} kg</b></div>`;
+      `<div class="stat"><span>${level.kind === 'race' ? 'Race speed' : 'Real speed'}</span><b style="grid-column: 2 / 4; color:#f8fafc">${Math.round((level.kind === 'race' ? raceSpec(car) : car).physics.maxSpeed * 3.6)} km/h · ${car.physics.mass.toFixed(2)} kg</b></div>`;
     this.el.swatches.innerHTML = car.paints.length ? '' : '<em style="color:#94a3b8">Factory finish</em>';
     for (const p of car.paints) {
       const b = document.createElement('button');
