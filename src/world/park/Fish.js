@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 
 const { clamp, lerp } = THREE.MathUtils;
-/** Height of the model relative to its length (see tools/blender/convert_fish.py). */
-const TALL = 0.83;
-/** Slight tints over the photo texture, so no two neighbours look identical. */
-const TINTS = ['#ffffff', '#ffe9c9', '#ffd2b0', '#fff6e6', '#e6f0ff', '#ffc9a0'];
+/**
+ * Species, by model name (see tools/blender/convert_fish.py).
+ * `tall`: height relative to length. `wave`: how strongly the body undulates.
+ * `finAxis`: way the side fins flap; `fins(geometry)` returns their weights.
+ * `tints`: slight tints over the photo texture, so neighbours don't look identical.
+ */
+const SPECIES = {
+  fish: { tall: 0.83, wave: 1, finAxis: 'z', fins: discusFins, tints: ['#ffffff', '#ffe9c9', '#ffd2b0', '#fff6e6', '#e6f0ff', '#ffc9a0'] },
+  koi: { tall: 0.464, wave: 1.1, finAxis: 'y', fins: koiFins, tints: ['#ffffff', '#fff0dc', '#f2f6ff', '#ffe2d0'] },
+};
 
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YZX');
@@ -12,10 +18,10 @@ const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 
 /**
- * A shoal of discus fish in a pond, drawn with one instanced mesh.
+ * The fish of one pond: one or more species, each drawn with one instanced mesh.
  *
- * Behaviour: burst-and-glide swimming, loose shoaling (keep apart / keep
- * together / swim the same way), soft avoidance of banks and shallow ramps,
+ * Behaviour: burst-and-glide swimming, loose shoaling with their own kind (keep
+ * together / swim the same way), keeping apart from everybody, soft avoidance of banks and shallow ramps,
  * and a panic dash when the RC car gets close.
  * Animation: a wave travels down the body in the vertex shader and grows
  * towards the tail, the body curves into turns and the side fins scull.
@@ -24,21 +30,29 @@ export class FishSchool {
   /**
    * @param {THREE.Object3D} parent
    * @param {{x0:number,x1:number,z0:number,z1:number, surfaceY:number, floorAt:(x:number)=>number}} pond
-   * @param {THREE.Mesh} model  fish of length 1, nose along +x, y up
-   * @param {{count?:number, seed?:number, minLen?:number, maxLen?:number, caustics?:THREE.Texture}} opts
+   * @param {Record<string, THREE.Mesh>} models  by species: length 1, nose along +x, y up
+   * @param {{kind:string, count:number, minLen:number, maxLen:number}[]} groups
+   * @param {{seed?:number, caustics?:THREE.Texture}} opts
    */
-  constructor(parent, pond, model, { count = 9, seed = 1, minLen = 0.2, maxLen = 0.32, caustics = null } = {}) {
+  constructor(parent, pond, models, groups, { seed = 1, caustics = null } = {}) {
     this.pond = pond;
     this.fish = [];
     let s = seed * 9301;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
 
+    for (const g of groups) this.addGroup(parent, models[g.kind], g, caustics, rnd);
+    this.write();
+  }
+
+  addGroup(parent, model, { kind, count, minLen, maxLen }, caustics, rnd) {
+    const pond = this.pond;
+    const { tall, wave, finAxis, fins, tints } = SPECIES[kind];
     const geo = model.geometry.clone();
-    geo.setAttribute('aFin', finWeights(geo));
-    this.swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('aSwim', this.swim);
-    const mesh = new THREE.InstancedMesh(geo, fishMaterial(model.material, caustics), count);
-    mesh.customDepthMaterial = swimming(new THREE.MeshDepthMaterial());
+    geo.setAttribute('aFin', fins(geo));
+    const swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aSwim', swim);
+    const mesh = new THREE.InstancedMesh(geo, fishMaterial(model.material, caustics, finAxis), count);
+    mesh.customDepthMaterial = swimming(new THREE.MeshDepthMaterial(), finAxis);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.castShadow = mesh.receiveShadow = true;
     // The shoal never leaves the pond, so its bounds are the pond's
@@ -47,14 +61,13 @@ export class FishSchool {
       Math.hypot(pond.x1 - pond.x0, pond.z1 - pond.z0) / 2 + 0.3,
     );
     parent.add(mesh);
-    this.mesh = mesh;
 
     const tint = new THREE.Color();
     for (let i = 0; i < count; i++) {
       const len = lerp(minLen, maxLen, rnd());
-      const area = this.swimArea(len);
+      const area = this.swimArea(len, tall);
       const f = {
-        len, area,
+        kind, tall, wave, mesh, swim, slot: i, len, area,
         pos: new THREE.Vector3(lerp(area.x0, area.x1, rnd()), 0, lerp(area.z0, area.z1, rnd())),
         heading: rnd() * Math.PI * 2,
         turn: 0, pitch: 0, speed: 0.12, effort: 0.3, fear: 0,
@@ -65,15 +78,14 @@ export class FishSchool {
       };
       f.pos.y = this.swimY(f);
       this.fish.push(f);
-      mesh.setColorAt(i, tint.set(TINTS[i % TINTS.length]));
+      mesh.setColorAt(i, tint.set(tints[i % tints.length]));
     }
-    this.write();
   }
 
   /** Where a fish this long fits without touching banks, ramps or the surface. */
-  swimArea(len) {
+  swimArea(len, tall) {
     const P = this.pond;
-    const need = len * TALL + 0.05;
+    const need = len * tall + 0.05;
     const deep = (x) => P.surfaceY - P.floorAt(x) >= need;
     let x0 = P.x0, x1 = P.x1;
     while (x0 < x1 && !deep(x0)) x0 += 0.05;
@@ -84,7 +96,7 @@ export class FishSchool {
 
   /** Height for the fish's preferred depth; also stores the lowest it may go here. */
   swimY(f) {
-    const half = (f.len * TALL) / 2 + 0.02;
+    const half = (f.len * f.tall) / 2 + 0.02;
     const lo = Math.max(this.pond.floorAt(f.pos.x - f.len / 2), this.pond.floorAt(f.pos.x + f.len / 2), this.pond.floorAt(f.pos.x)) + half;
     f.minY = lo;
     return lerp(lo, Math.max(lo, this.pond.surfaceY - half), f.depth);
@@ -109,9 +121,11 @@ export class FishSchool {
       const dx = p.x - o.pos.x, dz = p.z - o.pos.z;
       const d = Math.hypot(dx, dz) || 1e-4;
       if (d > 1.6) continue;
-      n++;
-      cx += o.pos.x; cz += o.pos.z;
-      hx += Math.cos(o.heading); hz -= Math.sin(o.heading);
+      if (o.kind === f.kind) {
+        n++;
+        cx += o.pos.x; cz += o.pos.z;
+        hx += Math.cos(o.heading); hz -= Math.sin(o.heading);
+      }
       const room = (f.len + o.len) * 0.75;
       if (d < room && Math.abs(p.y - o.pos.y) < room * 0.6) {
         const k = (1 - d / room) * 2.6;
@@ -172,22 +186,21 @@ export class FishSchool {
   }
 
   write() {
-    this.fish.forEach((f, i) => {
+    for (const f of this.fish) {
       _e.set(-f.turn * 0.07, f.heading, f.pitch);
       _m.compose(f.pos, _q.setFromEuler(_e), _s.setScalar(f.len));
-      this.mesh.setMatrixAt(i, _m);
-      this.swim.setXYZW(i, f.phase, 0.045 + f.effort * 0.15, clamp(f.turn * -0.16, -0.5, 0.5), f.fin);
-    });
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.swim.needsUpdate = true;
+      f.mesh.setMatrixAt(f.slot, _m);
+      f.swim.setXYZW(f.slot, f.phase, (0.045 + f.effort * 0.15) * f.wave, clamp(f.turn * -0.16, -0.5, 0.5), f.fin);
+      f.mesh.instanceMatrix.needsUpdate = f.swim.needsUpdate = true;
+    }
   }
 }
 
 /**
- * Signed flap weight of the side fins (0 on the body, ±1 at the fin tips).
+ * Flap weight of the discus' side fins: 0 on the body, ±1 (left / right) at the tips.
  * The fins are welded to the body but share the tail's patch of the texture.
  */
-function finWeights(geo) {
+function discusFins(geo) {
   const pos = geo.attributes.position, uv = geo.attributes.uv;
   const isFin = (i) => pos.getX(i) > -0.25 && uv.getX(i) > 0.74 && uv.getX(i) < 0.94 && uv.getY(i) > 0.34 && uv.getY(i) < 0.61;
   let root = -Infinity, tip = Infinity;
@@ -197,8 +210,19 @@ function finWeights(geo) {
   return new THREE.BufferAttribute(w, 1);
 }
 
+/** The koi's side fins stick out level behind the head, wider than the body: they beat up and down. */
+function koiFins(geo) {
+  const pos = geo.attributes.position, w = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    if (x > -0.03 && x < 0.36) w[i] = clamp((Math.abs(pos.getZ(i)) - 0.115) / 0.07, 0, 1);
+  }
+  return new THREE.BufferAttribute(w, 1);
+}
+
 /** Adds the swimming motion to a material's vertex shader. */
-function swimming(mat, extra = null) {
+function swimming(mat, finAxis, extra = null) {
+  mat.customProgramCacheKey = () => `swim-${finAxis}-${!!extra}`;
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = `
       attribute vec4 aSwim; // phase, amplitude, bend, fin phase
@@ -214,7 +238,7 @@ function swimming(mat, extra = null) {
         objectNormal.xz = vec2(objectNormal.x * swimC - objectNormal.z * swimS, objectNormal.x * swimS + objectNormal.z * swimC);`)
       .replace('#include <begin_vertex>', `
         vec3 transformed = position;
-        transformed.z += aFin * (0.035 + 0.05 * sin(aSwim.w + abs(aFin) * -1.2));
+        transformed.${finAxis} += aFin * (${finAxis === 'z' ? '0.035' : '0.0'} + 0.05 * sin(aSwim.w + abs(aFin) * -1.2));
         {
           // bend about the spine, so thickness is kept
           float a = atan((swimAt(position.x + 0.01) - swimAt(position.x - 0.01)) * 50.0);
@@ -227,12 +251,12 @@ function swimming(mat, extra = null) {
   return mat;
 }
 
-function fishMaterial(source, caustics) {
+function fishMaterial(source, caustics, finAxis) {
   const mat = source.clone();
   mat.roughness = 0.42;
   mat.metalness = 0;
   if (mat.map) mat.map.anisotropy = 4;
-  return swimming(mat, caustics && ((shader) => {
+  return swimming(mat, finAxis, caustics && ((shader) => {
     // Sunlight rippling over the backs, in step with the pattern on the pond floor
     shader.uniforms.uCaustics = { value: caustics };
     shader.uniforms.uCausticsOffset = { value: caustics.offset };

@@ -21,9 +21,9 @@ export const PARK = { minX: -18, maxX: 18, minZ: -14, maxZ: 14 };
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class Park {
-  constructor(scene, physics, fishModel) {
+  constructor(scene, physics, fishModels) {
     this.scene = scene;
-    this.fishModel = fishModel;
+    this.fishModels = fishModels;
     this.physics = physics;
     this.group = new THREE.Group();
     this.group.name = 'park';
@@ -390,8 +390,10 @@ export class Park {
 
   buildPonds() {
     const ponds = [
-      { hole: this.holes[1], depth: 0.6, rampIn: 2.0, rampOut: 2.0, fish: { count: 14, minLen: 0.2, maxLen: 0.33 } },
-      { hole: this.holes[2], depth: 0.5, rampIn: 1.6, rampOut: 0, fish: { count: 8, minLen: 0.18, maxLen: 0.27 } },
+      { hole: this.holes[1], depth: 0.6, rampIn: 2.0, rampOut: 2.0, fish: [
+        { kind: 'fish', count: 7, minLen: 0.2, maxLen: 0.33 }, { kind: 'koi', count: 7, minLen: 0.3, maxLen: 0.46 }] },
+      { hole: this.holes[2], depth: 0.5, rampIn: 1.6, rampOut: 0, fish: [
+        { kind: 'fish', count: 4, minLen: 0.18, maxLen: 0.27 }, { kind: 'koi', count: 4, minLen: 0.26, maxLen: 0.36 }] },
     ];
     const waterTex = PT.waterTexture();
     const caustics = PT.causticsTexture();
@@ -484,7 +486,7 @@ export class Park {
         }
       }
       const vol = { ...h, depth: D, surfaceY, floorAt, floorCollider: floorCol, water, caustics: cMat, waterTex: wTex };
-      vol.fish = new FishSchool(this.group, vol, this.fishModel, { ...pd.fish, seed: n + 3, caustics });
+      vol.fish = new FishSchool(this.group, vol, this.fishModels, pd.fish, { seed: n + 3, caustics });
       this.water.push(vol);
       this.mapShapes.push(rect(h, '#2e8fb8'));
     });

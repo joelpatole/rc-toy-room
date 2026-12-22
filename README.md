@@ -79,7 +79,7 @@ get oversized RC tyres and soft long-travel suspension. Most cars are repaintabl
 
 - **Empty swimming pool:** skate-bowl style, with rounded wall-to-floor transitions, a shallow end, a deep end and an entry ramp. You can ride the walls and launch out above the deck.
 - **Playground:** a sand pit with a tower and a ramp up to its platform, a straight slide and a wavy slide, swings, and a seesaw on a real physics hinge.
-- **Fish ponds:** two rectangular ponds with shoals of discus fish that glide, shoal and scatter from the car.
+- **Fish ponds:** two rectangular ponds with discus fish and koi that glide, shoal with their own kind and scatter from the car.
   - The long pond has drive-in and drive-out ramps, so you can drive along the bottom with the fish.
   - In the water you get buoyancy, drag, splashes, bubbles, a blue underwater fog view, and fish that swim away from the car.
 - **Surfaces:** each has its own grip and rolling resistance.
@@ -123,7 +123,7 @@ CASUAL=1 node tools/sim-race.mjs     # same with a slow-reacting key-tapping dri
 
 # rebuild the treasure and scenery models, or the R8 (needs Blender 4.x)
 blender -b --factory-startup -P tools/blender/build_models.py -- public/models
-blender -b --factory-startup -P tools/blender/convert_fish.py -- <fish.glb> public/models/fish.glb
+# pond fish: see the examples at the top of tools/blender/convert_fish.py
 ```
 
 Requirements: Node 18+, and a browser with WebGL2 and WebAssembly support.
@@ -183,7 +183,7 @@ src/
     ModelKit.js            loads treasures.glb / scenery.glb, renders thumbnails
     Builder.js             mesh + collider + minimap helpers for new maps
     park/Park.js           park world: ground with holes, surfaces, pool bowl, ponds, playground, trees
-    park/Fish.js           discus shoal: swimming animation, shoaling, flee from the car
+    park/Fish.js           discus and koi: swimming animation, shoaling, flee from the car
     park/TallGrass.js      instanced grass blades with wind + push-aside shader
     park/parkTextures.js   lawn, sand, tiles, pool tiles, pebbles, caustics, sky
     textures.js            procedural canvas textures

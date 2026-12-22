@@ -53,8 +53,9 @@ export class ParkLevel {
     onProgress(0.1, 'Planting the park…');
     this.setupLighting();
     await nextFrame();
-    const fish = (await loadKit('fish')).scene.getObjectByName('fish');
-    this.park = new Park(scene, physics, fish);
+    const kinds = ['fish', 'koi'];
+    const kits = await Promise.all(kinds.map(loadKit));
+    this.park = new Park(scene, physics, Object.fromEntries(kinds.map((k, i) => [k, kits[i].scene.getObjectByName(k)])));
     onProgress(0.7, 'Filling the ponds…');
     this.props = new PropSet(scene, physics, 'park-props');
     this.buildProps();
