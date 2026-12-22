@@ -116,7 +116,8 @@ export class Game {
     this.missions = new Missions(this.hunt ? [first, HUNT_MISSION, ...rest] : this.level.missions, (def) => this.onMission(def));
     this.stats = this.freshStats();
     this.score = 0;
-    this.cameraRig.setWorld(this.physics, this.level.bounds);
+    this.cameraRig.setWorld(this.physics, this.level.bounds, this.level.constructor.kind === 'race');
+    this.ui.setCameraLabel(this.cameraRig.mode.label);
     this.physics.onContactForce = (a, b, f) => this.onContactForce(a, b, f);
     this.spawnVehicle();
     this.stunts.reset();
@@ -579,7 +580,7 @@ export class Game {
     this.ui.updateHud({
       score: this.score, stars: this.stars.collected, starsTotal: this.stars.total,
       missionsDone: this.missions.completed, missionsTotal: this.missions.state.length,
-      speedKmh: kmh, maxKmh: v.spec.physics.maxSpeed * 3.6 * 1.3, boost: v.boostEnergy, boosting: v.boosting,
+      speedKmh: kmh, maxKmh: v.sim.spec.physics.maxSpeed * 3.6 * 1.3, boost: v.boostEnergy, boosting: v.boosting,
       airText: this.stunts.liveStatus, upsideDown: this.upsideTimer > 1.2,
     });
     this.ui.drawMinimap(this.level, pos, Math.atan2(-fwd.z, fwd.x), this.stars.remaining(), this.hunt);
@@ -588,7 +589,7 @@ export class Game {
     const input = this.state === 'drive' ? this.input.state : IDLE;
     const slip = (input.brake && kmh > 6 ? 0.8 : 0) + (this.stunts.drift > 0 ? 0.7 : 0);
     this.audio.updateCar({
-      speedRatio: v.speed / v.spec.physics.maxSpeed, throttle: input.throttle, slip, grounded: v.grounded > 0,
+      speedRatio: v.speed / v.sim.spec.physics.maxSpeed, throttle: input.throttle, slip, grounded: v.grounded > 0,
       boosting: v.boosting, truck: v.spec.category === 'truck', active: this.state === 'drive',
     });
   }

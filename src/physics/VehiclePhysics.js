@@ -95,6 +95,7 @@ export class VehiclePhysics {
     });
 
     this.steer = 0;
+    this.steerInput = 0; // eased driver input, see `steerTime`
     this.boosting = false;
     /** Motor output multiplier (race bots use it to keep the pack together). */
     this.power = 1;
@@ -141,15 +142,21 @@ export class VehiclePhysics {
     // Cap the angle so lateral acceleration stays near what the tyres can hold
     // (δ ≈ atan(L·a / v²)); keeps the car carving instead of scrubbing speed.
     const steerLimit = steerLimitAt(this.spec, absV);
-    const target = -input.steer * steerLimit;
+    // Race set-ups ease on/off keys in over `steerTime` seconds (twice as fast back to centre)
+    if (p.steerTime) {
+      const easing = input.steer * this.steerInput < 0 || Math.abs(input.steer) < Math.abs(this.steerInput) ? 2 : 1;
+      const step = (easing * dt) / p.steerTime;
+      this.steerInput += clamp(input.steer - this.steerInput, -step, step);
+    } else this.steerInput = input.steer;
+    const target = -this.steerInput * steerLimit;
     const rate = 5 * dt;
     this.steer += clamp(target - this.steer, -rate, rate);
     c.setWheelSteering(0, this.steer);
     c.setWheelSteering(1, this.steer);
 
     // ── Throttle / brake / reverse ──
-    const boostMul = input.boost ? 1.45 : 1;
-    const top = p.maxSpeed * (input.boost ? 1.3 : 1) * this.power;
+    const boostMul = input.boost ? p.boostPower ?? 1.45 : 1;
+    const top = p.maxSpeed * (input.boost ? p.boostTop ?? 1.3 : 1) * this.power;
     let engine = 0;
     let brake = 0;
     const brakeImpulse = (decel) => (m * decel * dt) / 4;
@@ -182,6 +189,15 @@ export class VehiclePhysics {
     for (let i = 0; i < 4; i++) c.setWheelSideFrictionStiffness(i, p.sideStiffness * SIDE_SCALE * Math.min(1, sg + 0.15));
 
     c.updateVehicle(dt);
+
+    // Stability control: nudge the real yaw rate towards the one the front wheels ask for
+    if (p.stability && grounded >= 2 && absV > 0.5) {
+      const u = this.up();
+      const av = this.body.angvel();
+      const want = (v * Math.tan(this.steer)) / this.spec.wheel.base;
+      const fix = (want - (av.x * u.x + av.y * u.y + av.z * u.z)) * Math.min(1, p.stability * dt);
+      this.body.setAngvel({ x: av.x + u.x * fix, y: av.y + u.y * fix, z: av.z + u.z * fix }, true);
+    }
 
     // Newton's third law: Rapier's ray-cast controller doesn't push back on what
     // the wheels stand on, so apply each wheel's suspension force to dynamic
@@ -253,7 +269,7 @@ export class VehiclePhysics {
     this.body.setRotation(yawQuat(yaw), true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    this.steer = 0;
+    this.steer = this.steerInput = 0;
   }
 
   dispose() {
@@ -276,8 +292,9 @@ export function drainBoost(car, input, dt) {
 /** Largest steering angle the car allows itself at speed `v` (see update()). */
 export function steerLimitAt(spec, v) {
   const p = spec.physics;
-  const gripAngle = Math.atan((spec.wheel.base * LAT_ACCEL * p.grip) / Math.max(0.01, v * v));
-  return Math.min(p.steer, Math.max(0.06, gripAngle));
+  const gripAngle = Math.atan((spec.wheel.base * (p.latAccel ?? LAT_ACCEL * p.grip)) / Math.max(0.01, v * v));
+  const yawAngle = p.maxYaw ? Math.atan((spec.wheel.base * p.maxYaw) / Math.max(0.01, v)) : Infinity;
+  return Math.min(p.steer, Math.max(0.06, gripAngle), yawAngle);
 }
 
 // ── helpers ──
