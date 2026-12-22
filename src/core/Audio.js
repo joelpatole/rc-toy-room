@@ -153,6 +153,11 @@ export class AudioEngine {
     this.tone(990, 0.2, { type: 'square', vol: 0.06, delay: 0.08 });
   }
 
+  /** Race countdown: three short beeps, then a long high one. */
+  countBeep(final) {
+    this.tone(final ? 1175 : 587, final ? 0.6 : 0.18, { type: 'square', vol: 0.09 });
+  }
+
   bounce() {
     this.tone(180, 0.35, { type: 'sine', vol: 0.25, slide: 380 });
   }

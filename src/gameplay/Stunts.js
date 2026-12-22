@@ -153,7 +153,7 @@ export class Stunts {
     const right = (c.wheelIsInContact(1) ? 1 : 0) + (c.wheelIsInContact(3) ? 1 : 0);
     const front = (c.wheelIsInContact(0) ? 1 : 0) + (c.wheelIsInContact(1) ? 1 : 0);
     const rear = (c.wheelIsInContact(2) ? 1 : 0) + (c.wheelIsInContact(3) ? 1 : 0);
-    const twoSide = (left === 0 && right === 2) || (right === 0 && left === 2);
+    const twoSide = speed > 1 && ((left === 0 && right === 2) || (right === 0 && left === 2)); // parked on a ledge doesn't count
     const wheelie = front === 0 && rear === 2 && speed > 1;
     if (twoSide || wheelie) {
       this.twoWheel += dt;

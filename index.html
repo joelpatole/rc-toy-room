@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="RC Toy Room — drive real-physics RC supercars and off-road trucks around a giant playroom full of things to smash, climb and jump." />
+  <meta name="description" content="RC Toy Room — drive real-physics RC supercars and off-road trucks through a playroom, park, kitchen and treasure island, hunt hidden treasures, and race bot rivals on three circuits." />
   <title>RC Toy Room — Real Physics RC Racer</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 </head>
@@ -29,7 +29,13 @@
       </header>
 
       <aside class="garage-panel left">
+        <nav id="mode-tabs" class="tabs modes">
+          <button class="tab" data-mode="explore">🗺 Explore</button>
+          <button class="tab" data-mode="race">🏁 Race</button>
+        </nav>
         <nav id="level-tabs" class="tabs levels"></nav>
+        <p id="level-blurb" class="blurb"></p>
+        <nav id="diff-tabs" class="tabs diff" aria-label="Rival difficulty"></nav>
         <nav id="cat-tabs" class="tabs"></nav>
         <p id="cat-blurb" class="blurb"></p>
         <ul id="car-list" class="car-list"></ul>
@@ -52,6 +58,7 @@
           <div><kbd>←</kbd><kbd>→</kbd> Steer · roll in air</div>
           <div><kbd>Space</kbd> Brake (drift in turns)</div>
           <div><kbd>Shift</kbd> Turbo · <kbd>C</kbd> Camera · <kbd>R</kbd> Reset</div>
+          <div><kbd>H</kbd> Treasure hint</div>
         </div>
       </aside>
     </section>
@@ -79,6 +86,30 @@
         <ul id="missions-list"></ul>
       </div>
 
+      <!-- Treasure hunt clue -->
+      <aside id="clue" class="clue hidden">
+        <div class="clue-head"><span>💎 Find it! <b id="clue-count"></b></span><span id="clue-value" class="clue-value"></span></div>
+        <div class="clue-body">
+          <img id="clue-img" alt="" />
+          <div><b id="clue-name"></b><p id="clue-text"></p></div>
+        </div>
+        <p id="clue-more" class="clue-more hidden"></p>
+        <div class="heat"><div id="heat-fill"></div></div>
+        <div class="clue-foot"><span id="heat-label"></span><button id="clue-hint" class="btn mini"></button></div>
+      </aside>
+
+      <!-- Race board -->
+      <aside id="race" class="race hidden">
+        <div class="race-top">
+          <div class="race-pos"><b id="race-place">1</b><sup id="race-suffix">st</sup><i id="race-of"></i></div>
+          <div class="race-lap"><small>Lap</small><b id="race-lap">1/3</b></div>
+        </div>
+        <div class="race-times"><span>⏱ <b id="race-time">0:00.0</b></span><span>Best <b id="race-best">—</b></span></div>
+        <ol id="race-list"></ol>
+      </aside>
+      <div id="countdown" class="countdown hidden"></div>
+      <div id="wrong-way" class="wrong-way hidden">⛔ Wrong way!</div>
+
       <div id="stunt-feed" class="stunt-feed"></div>
       <div id="toast" class="toast hidden"></div>
       <div id="flip-hint" class="flip-hint hidden">Upside down? Press <kbd>R</kbd> to flip back</div>
@@ -86,7 +117,7 @@
       <div class="hud-bottom">
         <canvas id="minimap" width="220" height="172"></canvas>
         <div id="hint" class="hint">
-          <kbd>↑↓←→</kbd> drive · <kbd>Space</kbd> brake · <kbd>Shift</kbd> turbo · <kbd>C</kbd> camera · drag mouse to look
+          <kbd>↑↓←→</kbd> drive · <kbd>Space</kbd> brake · <kbd>Shift</kbd> turbo · <kbd>C</kbd> camera · <span class="hunt-only"><kbd>H</kbd> hint · </span>drag mouse to look
         </div>
         <div class="gauge-wrap">
           <svg viewBox="0 0 200 200" class="gauge">
@@ -116,6 +147,17 @@
       </div>
     </section>
 
+    <!-- RACE RESULTS -->
+    <section id="results" class="screen hidden modal">
+      <div class="modal-card results-card">
+        <h2 id="r-title"></h2>
+        <p id="r-sub"></p>
+        <table id="r-table"></table>
+        <button id="r-again" class="btn primary">Race again <kbd>Enter</kbd></button>
+        <button id="r-garage" class="btn">Garage</button>
+      </div>
+    </section>
+
     <!-- PAUSE -->
     <section id="pause" class="screen hidden modal">
       <div class="modal-card">
@@ -129,7 +171,7 @@
           <div><kbd>↑</kbd><kbd>↓</kbd> Throttle / Reverse (in air: flip)</div>
           <div><kbd>←</kbd><kbd>→</kbd> Steer (in air: barrel roll)</div>
           <div><kbd>Space</kbd> Brake · <kbd>Shift</kbd> Turbo</div>
-          <div><kbd>C</kbd> Camera · <kbd>R</kbd> Reset car · <kbd>M</kbd> Mute</div>
+          <div><kbd>C</kbd> Camera · <kbd>R</kbd> Reset car · <kbd>H</kbd> Hint · <kbd>M</kbd> Mute</div>
         </div>
         <details class="credits">
           <summary>Credits &amp; licences</summary>

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Park, PARK } from '../world/park/Park.js';
+import { loadKit } from '../world/ModelKit.js';
 import { skyGradientMaterial } from '../world/park/parkTextures.js';
 import { PropSet } from '../world/Props.js';
 import { checkerTexture } from '../world/textures.js';
@@ -14,7 +15,7 @@ const PARK_MISSIONS = [
     progress: ({ stats }) => (stats.poolAir ? 1 : 0) },
   { id: 'slide', icon: '🛝', title: 'Slide Down', desc: 'Drive up to the playground tower and take a slide', reward: 800,
     progress: ({ stats }) => (stats.slid ? 1 : stats.onTower ? 0.5 : 0) },
-  { id: 'dive', icon: '🤿', title: 'Deep Diver', desc: 'Drive through the long koi pond, end to end', reward: 1000,
+  { id: 'dive', icon: '🤿', title: 'Deep Diver', desc: 'Drive through the long fish pond, end to end', reward: 1000,
     progress: ({ stats }) => (stats.pondCrossed ? 1 : stats.pondEntered ? 0.4 : 0) },
   { id: 'fish', icon: '🐟', title: 'Swim With Fish', desc: 'Spend 8 seconds underwater', reward: 700,
     progress: ({ stats }) => Math.min(1, stats.underwater / 8), label: ({ stats }) => `${stats.underwater.toFixed(1)} s` },
@@ -35,6 +36,7 @@ export class ParkLevel {
   static id = 'park';
   static label = 'Park';
   static icon = '🌳';
+  static blurb = 'Ponds, a drained pool, a playground and very long grass.';
 
   constructor(game) {
     this.game = game;
@@ -51,7 +53,8 @@ export class ParkLevel {
     onProgress(0.1, 'Planting the park…');
     this.setupLighting();
     await nextFrame();
-    this.park = new Park(scene, physics);
+    const fish = (await loadKit('fish')).scene.getObjectByName('fish');
+    this.park = new Park(scene, physics, fish);
     onProgress(0.7, 'Filling the ponds…');
     this.props = new PropSet(scene, physics, 'park-props');
     this.buildProps();
@@ -330,7 +333,7 @@ export class ParkLevel {
     for (const w of this.park.water) {
       for (const f of w.fish.fish) {
         ctx.beginPath();
-        ctx.arc(X(f.mesh.position.x), Z(f.mesh.position.z), 1.6, 0, Math.PI * 2);
+        ctx.arc(X(f.pos.x), Z(f.pos.z), 1.6, 0, Math.PI * 2);
         ctx.fill();
       }
     }

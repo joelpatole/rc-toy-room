@@ -39,6 +39,28 @@ export const CARS = [
     stats: { speed: 95, accel: 100, handling: 80, offroad: 25 },
   },
   {
+    id: 'r8',
+    category: 'speed',
+    name: 'Audi R8 V10',
+    tagline: 'Quattro all-rounder — fast and planted',
+    model: { url: 'models/cars/speed_r8.glb', paint: ['r8_body'] },
+    paints: ['#c8102e', '#e8eaed', '#2f6fd6', '#ffb400', '#3a3f45', '#0f7a4f'],
+    body: {
+      style: 'wedge',
+      length: 0.46, width: 0.2, height: 0.125,
+      cabin: { start: 0.36, end: 0.74, height: 0.05, taper: 0.6 },
+      wing: false, scoop: true,
+    },
+    wheel: { radius: 0.047, width: 0.042, base: 0.274, track: 0.17, frontBias: 0.01 },
+    physics: {
+      mass: 1.6, engine: 12, maxSpeed: 7.9, reverseSpeed: 2.6, brake: 1.0,
+      steer: 0.49, grip: 2.6, sideStiffness: 1.15,
+      suspRest: 0.032, suspTravel: 0.021, stiffness: 270, compression: 12, relaxation: 14,
+      comY: -0.031, rideClearance: 0.016,
+    },
+    stats: { speed: 97, accel: 95, handling: 90, offroad: 28 },
+  },
+  {
     id: 'gtr',
     category: 'speed',
     name: 'Nissan Skyline GT-R',

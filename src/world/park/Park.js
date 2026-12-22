@@ -13,7 +13,7 @@ import { FishSchool } from './Fish.js';
  *  NW  empty swimming pool (skate-bowl fillets, deep + shallow end, entry ramp)
  *  SW  playground on a sand pit: tower, ramp up, straight + wavy slides, swings
  *  C   tiled plaza: cone slalom, kickers
- *  E   long koi pond (drive-in / drive-out ramps) + small fish pond
+ *  E   long fish pond (drive-in / drive-out ramps) + small fish pond
  *  SE  tall-grass meadow
  */
 export const PARK = { minX: -18, maxX: 18, minZ: -14, maxZ: 14 };
@@ -21,8 +21,9 @@ export const PARK = { minX: -18, maxX: 18, minZ: -14, maxZ: 14 };
 const UP = new THREE.Vector3(0, 1, 0);
 
 export class Park {
-  constructor(scene, physics) {
+  constructor(scene, physics, fishModel) {
     this.scene = scene;
+    this.fishModel = fishModel;
     this.physics = physics;
     this.group = new THREE.Group();
     this.group.name = 'park';
@@ -389,8 +390,8 @@ export class Park {
 
   buildPonds() {
     const ponds = [
-      { hole: this.holes[1], depth: 0.6, rampIn: 2.0, rampOut: 2.0, fish: 12 },
-      { hole: this.holes[2], depth: 0.5, rampIn: 1.6, rampOut: 0, fish: 8 },
+      { hole: this.holes[1], depth: 0.6, rampIn: 2.0, rampOut: 2.0, fish: { count: 14, minLen: 0.2, maxLen: 0.33 } },
+      { hole: this.holes[2], depth: 0.5, rampIn: 1.6, rampOut: 0, fish: { count: 8, minLen: 0.18, maxLen: 0.27 } },
     ];
     const waterTex = PT.waterTexture();
     const caustics = PT.causticsTexture();
@@ -451,7 +452,7 @@ export class Park {
       this.physics.staticTrimesh(walls, { friction: 0.6, tag: { name: 'pondWall' } });
 
       // Animated caustics on the floor
-      const cMat = new THREE.MeshBasicMaterial({ map: caustics, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+      const cMat = new THREE.MeshBasicMaterial({ map: caustics, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false });
       const cGeo = floor.clone();
       cGeo.translate(0, 0.004, 0);
       const cMesh = this.mesh(cGeo, cMat, { cast: false, receive: false });
@@ -463,10 +464,10 @@ export class Park {
       wTex.needsUpdate = true;
       wTex.wrapS = wTex.wrapT = THREE.RepeatWrapping;
       wTex.repeat.set((h.x1 - h.x0) / 1.5, (h.z1 - h.z0) / 1.5);
-      const water = this.mesh(new THREE.PlaneGeometry(h.x1 - h.x0, h.z1 - h.z0), new THREE.MeshStandardMaterial({
-        color: '#2e8fb8', map: wTex, transparent: true, opacity: 0.55, roughness: 0.08, metalness: 0.2,
+      const water = this.mesh(new THREE.PlaneGeometry(h.x1 - h.x0, h.z1 - h.z0), clearWater(new THREE.MeshStandardMaterial({
+        color: '#2f93a8', map: wTex, transparent: true, roughness: 0.06, metalness: 0.2,
         side: THREE.DoubleSide, depthWrite: false,
-      }), { cast: false, receive: true });
+      })), { cast: false, receive: true });
       water.rotation.x = -Math.PI / 2;
       water.position.set((h.x0 + h.x1) / 2, surfaceY, (h.z0 + h.z1) / 2);
       water.renderOrder = 3;
@@ -483,7 +484,7 @@ export class Park {
         }
       }
       const vol = { ...h, depth: D, surfaceY, floorAt, floorCollider: floorCol, water, caustics: cMat, waterTex: wTex };
-      vol.fish = new FishSchool(this.group, vol, pd.fish, n + 3);
+      vol.fish = new FishSchool(this.group, vol, this.fishModel, { ...pd.fish, seed: n + 3, caustics });
       this.water.push(vol);
       this.mapShapes.push(rect(h, '#2e8fb8'));
     });
@@ -803,3 +804,14 @@ const STAR_SPOTS = [
   [-2.2, 0.6, -1.0],    // kicker air
   [5.7, 0.65, -3.7],    // pond-corner jump
 ];
+
+/** Pond surface: clear when you look down into it, reflective at a low angle (Fresnel). */
+function clearWater(mat) {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float facing = abs(dot(normalize(vViewPosition), normal));
+      diffuseColor.a = mix(0.6, 0.13, smoothstep(0.0, 0.32, facing));
+      #include <opaque_fragment>`);
+  };
+  return mat;
+}

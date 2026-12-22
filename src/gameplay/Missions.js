@@ -6,6 +6,10 @@
 export const STAR_MISSION = { id: 'stars', icon: '⭐', title: 'Star Collector', desc: 'Collect every star', reward: 2000,
   progress: ({ stars }) => stars.collected / stars.total, label: ({ stars }) => `${stars.collected}/${stars.total}` };
 
+/** Added to every map that has hidden treasures. */
+export const HUNT_MISSION = { id: 'hunt', icon: '💎', title: 'Treasure Hunter', desc: 'Find 3 hidden treasures', reward: 1000,
+  progress: ({ stats }) => Math.min(1, stats.treasures / 3), label: ({ stats }) => `${Math.min(3, stats.treasures)}/3` };
+
 /** Room-specific challenges. */
 export const ROOM_MISSIONS = [
   { id: 'strike', icon: '🎳', title: 'Strike!', desc: 'Knock down all 10 bowling pins', reward: 800,

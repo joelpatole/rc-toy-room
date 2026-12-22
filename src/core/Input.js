@@ -7,6 +7,7 @@
  *  SPACE        brake
  *  SHIFT        turbo boost
  *  C            cycle camera
+ *  H            treasure hunt hint
  *  R            reset car
  *  ESC / P      pause
  *  M            mute
@@ -69,7 +70,7 @@ const ACTIONS = {
   Escape: 'pause',
   KeyP: 'pause',
   KeyM: 'mute',
-  KeyH: 'help',
+  KeyH: 'hint',
 };
 
 const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);

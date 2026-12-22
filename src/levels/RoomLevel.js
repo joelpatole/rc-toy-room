@@ -16,6 +16,8 @@ const _q = new THREE.Quaternion();
 export class RoomLevel {
   static id = 'room';
   static label = 'Toy Room';
+  static icon = '🧸';
+  static blurb = 'A giant playroom full of things to smash, climb and loop.';
 
   constructor(game) {
     this.game = game;

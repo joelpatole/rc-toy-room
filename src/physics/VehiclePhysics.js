@@ -96,6 +96,8 @@ export class VehiclePhysics {
 
     this.steer = 0;
     this.boosting = false;
+    /** Motor output multiplier (race bots use it to keep the pack together). */
+    this.power = 1;
     /** Ground surface under the wheels (set by the game each step). */
     this.surface = { grip: 1, drag: 0 };
     this.lastDt = 1 / 120;
@@ -138,9 +140,7 @@ export class VehiclePhysics {
     // ── Steering: speed sensitive, rate limited ──
     // Cap the angle so lateral acceleration stays near what the tyres can hold
     // (δ ≈ atan(L·a / v²)); keeps the car carving instead of scrubbing speed.
-    const L = this.spec.wheel.base;
-    const gripAngle = Math.atan((L * LAT_ACCEL * p.grip) / Math.max(0.01, absV * absV));
-    const steerLimit = Math.min(p.steer, Math.max(0.06, gripAngle));
+    const steerLimit = steerLimitAt(this.spec, absV);
     const target = -input.steer * steerLimit;
     const rate = 5 * dt;
     this.steer += clamp(target - this.steer, -rate, rate);
@@ -149,7 +149,7 @@ export class VehiclePhysics {
 
     // ── Throttle / brake / reverse ──
     const boostMul = input.boost ? 1.45 : 1;
-    const top = p.maxSpeed * (input.boost ? 1.3 : 1);
+    const top = p.maxSpeed * (input.boost ? 1.3 : 1) * this.power;
     let engine = 0;
     let brake = 0;
     const brakeImpulse = (decel) => (m * decel * dt) / 4;
@@ -158,7 +158,7 @@ export class VehiclePhysics {
       brake = brakeImpulse(14 * p.brake);
     } else if (input.throttle > 0) {
       if (v < -0.4) brake = brakeImpulse(10 * p.brake);
-      else engine = p.engine * input.throttle * boostMul * taper(v / top);
+      else engine = p.engine * this.power * input.throttle * boostMul * taper(v / top);
     } else if (input.throttle < 0) {
       if (v > 0.4) brake = brakeImpulse(10 * p.brake);
       else engine = p.engine * 0.7 * input.throttle * taper(-v / p.reverseSpeed);
@@ -260,6 +260,24 @@ export class VehiclePhysics {
     this.world.removeVehicleController(this.controller);
     this.world.removeRigidBody(this.body);
   }
+}
+
+/**
+ * Turbo battery shared by the player and the race bots. `car` carries
+ * `boostEnergy` (0…100) and `boosting`; returns the input the motor really gets.
+ */
+export function drainBoost(car, input, dt) {
+  const on = input.boost && input.throttle > 0 && car.boostEnergy > 1;
+  car.boosting = on;
+  car.boostEnergy = on ? Math.max(0, car.boostEnergy - 28 * dt) : Math.min(100, car.boostEnergy + 11 * dt);
+  return { ...input, boost: on };
+}
+
+/** Largest steering angle the car allows itself at speed `v` (see update()). */
+export function steerLimitAt(spec, v) {
+  const p = spec.physics;
+  const gripAngle = Math.atan((spec.wheel.base * LAT_ACCEL * p.grip) / Math.max(0.01, v * v));
+  return Math.min(p.steer, Math.max(0.06, gripAngle));
 }
 
 // ── helpers ──
