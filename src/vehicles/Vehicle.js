@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VehiclePhysics } from '../physics/VehiclePhysics.js';
+import { VehiclePhysics, drainBoost } from '../physics/VehiclePhysics.js';
 import { buildProceduralCar } from './CarModel.js';
 import { buildGlbCar } from './ModelLoader.js';
 import { createBoostFlame } from './Effects.js';
@@ -10,10 +10,10 @@ const _q = new THREE.Quaternion();
 const _side = new THREE.Vector3();
 
 /**
- * Player vehicle: Rapier ray-cast vehicle + Three.js model + effects.
+ * A drivable car (the player's or a race bot's): Rapier ray-cast vehicle + Three.js model + effects.
  */
 export class Vehicle {
-  constructor({ physics, scene, spec, paint, spawn, effects, glb = null }) {
+  constructor({ physics, scene, spec, paint, spawn, effects, glb = null, tag = 'car' }) {
     this.physics = physics;
     this.scene = scene;
     this.spec = spec;
@@ -23,7 +23,7 @@ export class Vehicle {
     if (glb) this.spec = spec = glb.spec;
     this.sim = new VehiclePhysics(physics.RAPIER, physics.world, spec, spawn.position, spawn.yaw);
     this.resetTo(spawn);
-    physics.tag(this.sim.collider, { name: 'car' });
+    physics.tag(this.sim.collider, { name: tag });
 
     const chassisInfo = { halfY: this.sim.halfExtents.y, wheelLocal: this.sim.wheelLocal, restWheelY: this.sim.restWheelY };
     const model = glb ? buildGlbCar(glb, chassisInfo, paint) : buildProceduralCar(spec, chassisInfo, paint);
@@ -55,12 +55,7 @@ export class Vehicle {
 
   /** Fixed-step update (called before world.step). */
   fixedUpdate(input, dt) {
-    const wantsBoost = input.boost && input.throttle > 0 && this.boostEnergy > 1;
-    this.boosting = wantsBoost;
-    this.boostEnergy = wantsBoost
-      ? Math.max(0, this.boostEnergy - 28 * dt)
-      : Math.min(100, this.boostEnergy + 11 * dt);
-    this.input = { ...input, boost: wantsBoost };
+    this.input = drainBoost(this, input, dt);
     this.prevVy = this.sim.body.linvel().y;
     this.sim.update(this.input, dt);
   }
@@ -163,6 +158,11 @@ export class Vehicle {
     const pos = { x: p.x, y: p.y + this.sim.restHeight + 0.005, z: p.z };
     if (this.synced) this.reset(pos, spawn.yaw);
     else this.sim.reset(pos, spawn.yaw);
+  }
+
+  /** Race grid / recovery placement: `position` is on the road surface. */
+  placeAt(position, yaw) {
+    this.resetTo({ position, yaw });
   }
 
   reset(position, yaw) {

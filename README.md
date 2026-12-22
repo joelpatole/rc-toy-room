@@ -1,10 +1,20 @@
 # RC Toy Room — Real-Physics RC Racer
 
 A WebGL (three.js) + Rapier physics game: drive 1:10-scale RC supercars and
-off-road trucks around two levels, picked from the garage:
+off-road trucks around four maps to explore and three race circuits, picked from the garage.
+
+**Explore** (stars, challenges and a treasure hunt on every map):
 
 - **Toy Room** — a 14 × 11 m loft playroom full of real-life objects to climb, jump, knock over and smash.
-- **Park** — a 36 × 28 m outdoor park with an empty swimming pool, a playground with slides, koi ponds you can drive into, sand, lawn and tall grass.
+- **Park** — a 36 × 28 m outdoor park with an empty swimming pool, a playground with slides, fish ponds you can drive into, sand, lawn and tall grass.
+- **Kitchen** — worktops, a glowing hob, spilt milk and flour, a jump to the dining table, and a mouse hole you can drive into.
+- **Treasure Island** — a beach with sea, a shipwreck, a spiral lighthouse, a pier, a sandcastle and crabs to chase.
+
+**Race** (3 laps against 5 bots):
+
+- **Toy Speedway** — fast asphalt bends on the lawn.
+- **Neon Nights** — a night-time figure-eight with a flyover.
+- **Canyon Rally** — loose dirt, crests and hairpins.
 
 The original single-file prototype is kept in `legacy/original.html`.
 
@@ -18,7 +28,8 @@ The original single-file prototype is kept in `legacy/original.html`.
 | **Space** | **Brake** (brake in a turn to drift) |
 | Shift | Turbo boost (battery recharges) |
 | C | Cycle camera: Chase / Far chase / Bumper / RC pilot view |
-| R | Reset / flip the car upright |
+| R | Reset / flip the car upright (in a race: back onto the racing line) |
+| H | Treasure hunt: next hint, or a new hunt when all are found |
 | Esc / P | Pause (settings, credits) |
 | M | Mute |
 | Mouse drag | Orbit the chase camera |
@@ -26,25 +37,44 @@ The original single-file prototype is kept in `legacy/original.html`.
 There is no jump: all air comes from ramps, kickers, the trampoline and the loop.
 Touch controls appear automatically on phones and tablets. You can toggle them in the pause menu.
 
-### Garage — 2 categories × 4 cars
+### Treasure hunt
+
+Each hunt hides 6 objects, picked at random from the map's 10. The card shows a
+picture, a riddle and a hot/cold meter. Touch the object with the car to collect it.
+
+- A find is worth 1,000 points plus up to 500 for speed. Finishing the hunt adds 2,500.
+- The first hint (H) is a plainer clue. The second circles the area on the minimap. Each costs 300 points.
+- Stars and challenges carry on as normal alongside the hunt.
+
+Hiding places live in `src/gameplay/hunts.js`.
+
+### Racing
+
+You start 4th of 6. Bots drive cars from your category, with power matched to your
+car, so results come down to driving. They follow a computed racing line, brake for
+corners, overtake and use turbo pads. Pick Rookie, Pro or Legend in the garage.
+The settings are in `DIFFICULTIES` in `src/race/Race.js`. Lap records are saved in the browser.
+
+### Garage — 5 speed cars and 4 trucks
 
 | Speed | Trucks |
 | --- | --- |
 | Lamborghini Huracán | Mitsubishi L200 Triton |
-| Nissan Skyline GT-R | Ford F-150 Raptor-style pickup |
-| Ferrari F40 | Monster Jeep |
-| Ford Mustang GT | Land Rover Range Rover |
+| Audi R8 V10 | Ford F-150 Raptor-style pickup |
+| Nissan Skyline GT-R | Monster Jeep |
+| Ferrari F40 | Land Rover Range Rover |
+| Ford Mustang GT | |
 
 Each car has its own mass, motor force, grip, steering, suspension and top
 speed. The wheelbase, track, wheel radius and ride height are measured from
 the 3D model, so the simulated wheels sit exactly where you see them. Trucks
 get oversized RC tyres and soft long-travel suspension. Most cars are repaintable.
 
-### Park & 15 challenges
+### Park & 16 challenges
 
 - **Empty swimming pool:** skate-bowl style, with rounded wall-to-floor transitions, a shallow end, a deep end and an entry ramp. You can ride the walls and launch out above the deck.
 - **Playground:** a sand pit with a tower and a ramp up to its platform, a straight slide and a wavy slide, swings, and a seesaw on a real physics hinge.
-- **Koi ponds:** two rectangular ponds.
+- **Fish ponds:** two rectangular ponds with shoals of discus fish that glide, shoal and scatter from the car.
   - The long pond has drive-in and drive-out ramps, so you can drive along the bottom with the fish.
   - In the water you get buoyancy, drag, splashes, bubbles, a blue underwater fog view, and fish that swim away from the car.
 - **Surfaces:** each has its own grip and rolling resistance.
@@ -55,9 +85,9 @@ get oversized RC tyres and soft long-travel suspension. Most cars are repaintabl
   - Pond mud is slippery.
 - **Plaza:** a cone slalom, kickers, a funbox, a jump next to the pond, benches, lamps, trees and a fence.
 
-Challenges: Pool Party, Bowl Rider, Slide Down, Deep Diver, Swim With Fish, Sand Drifter, Lawn Mower, Cone Crusher, See-Saw, Crate Smash, plus stars, air, flips, speed and drifts.
+Challenges: Treasure Hunter, Pool Party, Bowl Rider, Slide Down, Deep Diver, Swim With Fish, Sand Drifter, Lawn Mower, Cone Crusher, See-Saw, Crate Smash, plus stars, air, flips, speed and drifts.
 
-### The room & 17 challenges
+### The room & 18 challenges
 
 Areas: the bed (with a plank ramp up), the study desk (with a cardboard ramp up), a
 bookshelf, the TV corner, a sofa and a coffee table you can drive under, a quarter-pipe,
@@ -69,7 +99,7 @@ tower, an ABC block pyramid, a soda-can pyramid, cardboard boxes, a soccer ball 
 a basketball, a beach ball, tennis balls, pillows, a teddy bear, an office chair on casters,
 and desk items (laptop, mug, pencils, books, puzzle cube, can).
 
-Challenges: collect 20 stars, Strike!, Domino Effect, Timber!, ABC Smash, Can
+Challenges: collect 20 stars, Treasure Hunter, Strike!, Domino Effect, Timber!, ABC Smash, Can
 Knockdown, Box Crusher, Desk Sweep, Goal!, Loop the Loop, Bed Climber,
 Trampoline Pro, Frequent Flyer, Flip Master, Speed Demon, Drift King, Office
 Bumper Cars. Stunts (flips, rolls, spins, big air, drifts, wheelies,
@@ -83,13 +113,18 @@ npm run dev        # http://localhost:5173
 npm run build      # production build → dist/
 npm run preview    # serve dist/ locally
 node tools/sim-vehicle.mjs [carId]   # headless vehicle-physics tuning harness
+node tools/sim-race.mjs [track] [easy|pro|legend] [races] [carId]   # headless races, to tune the bots
+
+# rebuild the treasure and scenery models, or the R8 (needs Blender 4.x)
+blender -b --factory-startup -P tools/blender/build_models.py -- public/models
+blender -b --factory-startup -P tools/blender/convert_fish.py -- <fish.glb> public/models/fish.glb
 ```
 
 Requirements: Node 18+, and a browser with WebGL2 and WebAssembly support.
 
 ## Deploy
 
-`npm run build` produces a fully static `dist/` folder (about 18 MB, mostly car
+`npm run build` produces a fully static `dist/` folder (about 19 MB, mostly car
 models, plus about 0.8 MB gzipped Rapier WASM). `base: './'` is set, so it works
 from any path:
 
@@ -105,11 +140,21 @@ vite.config.js             build config (relative base, three/rapier chunks)
 public/
   models/cars/*.glb        normalised car models (see CREDITS.md)
   models/props/*.glb       Kenney decor
+  models/treasures.glb     hunt objects (made in Blender by tools/blender/build_models.py)
+  models/scenery.glb       palms, ship, lighthouse, kitchen gear… (same script)
 src/
   main.js                  entry
   levels/
     RoomLevel.js           toy room rules (trampoline, booster, loop guide, goal…) + lighting
     ParkLevel.js           park rules (water physics, pool/slide/pond stats, seesaw) + lighting
+    KitchenLevel.js        kitchen map and rules
+    IslandLevel.js         island terrain, sea, landmarks, crabs
+    RaceLevel.js           the three race levels: bots, prizes, records
+  race/
+    tracks.js, Track.js    circuit layouts → racing line, road and wall geometry
+    TrackWorld.js          visuals and theme of each circuit
+    Race.js                rules: countdown, laps, positions, recovery, difficulty
+    RaceAI.js              bot driver
   core/
     Game.js                game loop, states, level loading, surface grip, scoring
     CameraRig.js           chase / bumper / pilot cameras, occlusion avoidance
@@ -117,9 +162,10 @@ src/
     Audio.js               procedural WebAudio (motor whine, tyres, impacts, jingles)
   physics/
     PhysicsWorld.js        Rapier world, fixed 120 Hz step + interpolation, helpers, events
+    surfaces.js            grip and drag of every ground type
     VehiclePhysics.js      ray-cast vehicle: engine, brakes, steering, aero, air control
   vehicles/
-    carCatalog.js          the 8 cars, categories, tuning
+    carCatalog.js          the 9 cars, categories, tuning
     ModelLoader.js         GLB loading, measurement → physics wheel geometry, repainting
     CarModel.js            procedural fallback car bodies and wheels
     Vehicle.js             physics + visuals + effects glue
@@ -128,15 +174,19 @@ src/
     Room.js                static room, furniture, ramps, loop track, colliders
     Props.js               dynamic physics objects
     Decor.js               Kenney GLB decor
+    ModelKit.js            loads treasures.glb / scenery.glb, renders thumbnails
+    Builder.js             mesh + collider + minimap helpers for new maps
     park/Park.js           park world: ground with holes, surfaces, pool bowl, ponds, playground, trees
-    park/Fish.js           koi steering (wander, stay in pond, flee from the car)
+    park/Fish.js           discus shoal: swimming animation, shoaling, flee from the car
     park/TallGrass.js      instanced grass blades with wind + push-aside shader
     park/parkTextures.js   lawn, sand, tiles, pool tiles, pebbles, caustics, sky
     textures.js            procedural canvas textures
     geometry.js            sweep / wedge helpers
   gameplay/
     Stunts.js              airtime / flip / roll / spin / drift detection
-    Missions.js            the 17 room challenges
+    Missions.js            challenge tracking, room and shared challenges
+    TreasureHunt.js        hunt rules, hints, scoring
+    hunts.js               hidden objects and riddles per map
     Collectibles.js        stars
   ui/
     UI.js, styles.css, credits.js
@@ -156,7 +206,7 @@ legacy/original.html       the original prototype
 - The toy-track loop uses a guide. Inside the loop the car follows the track centre-line, and its speed is integrated from gravity, motor force and drag. It falls off when v²κ + g·n<sub>y</sub> < 0, so it needs enough speed.
 - The trampoline mat returns about 112 % of the impact speed, so repeated bounces build height up to a cap.
 - Each wheel's suspension force is applied back onto dynamic bodies it stands on. Rapier's controller doesn't do this itself, and it's what lets the seesaw tip under the car.
-- Water applies buoyancy of about 40 % of the car's weight, plus drag on its motion and spin. Grip and rolling resistance come from the `surface` tag on the collider each wheel is resting on (see `SURFACES` in `Game.js`).
+- Water applies buoyancy of about 40 % of the car's weight, plus drag on its motion and spin. Grip and rolling resistance come from the `surface` tag on the collider each wheel is resting on (see `src/physics/surfaces.js`).
 
 ## Credits
 

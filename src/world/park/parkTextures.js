@@ -148,21 +148,32 @@ export function pebbleTexture() {
 }
 
 /** Tileable bright web pattern used as animated underwater caustics. */
+/** Web of light on a pond floor: bright where two Voronoi cells meet (tileable). */
 export function causticsTexture() {
   return canvasTexture('park-caustics', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, w, h);
     const r = rand(55);
-    ctx.strokeStyle = 'rgba(190,240,255,0.55)';
-    for (let i = 0; i < 70; i++) {
-      ctx.lineWidth = 1 + r() * 2.5;
-      const x = r() * w, y = r() * h, rad = 10 + r() * 26;
-      for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) {
-        ctx.beginPath();
-        ctx.ellipse(x + dx, y + dy, rad, rad * (0.6 + r() * 0.5), r() * 3, 0, Math.PI * 2);
-        ctx.stroke();
+    const cells = Array.from({ length: 34 }, () => [r() * w, r() * h]);
+    const img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        // Bend the grid a little so the web has curved strands
+        const px = x + Math.sin((y / h) * Math.PI * 4) * 6 + Math.sin((y / h) * Math.PI * 10 + 1) * 2.5;
+        const py = y + Math.sin((x / w) * Math.PI * 4 + 2) * 6 + Math.sin((x / w) * Math.PI * 8) * 2.5;
+        let f1 = 1e9, f2 = 1e9;
+        for (const c of cells) {
+          let dx = Math.abs(px - c[0]) % w, dy = Math.abs(py - c[1]) % h;
+          if (dx > w / 2) dx = w - dx;
+          if (dy > h / 2) dy = h - dy;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+        }
+        const e = Math.max(0, 1 - (f2 - f1) / 15);
+        const v = e * e * e * 0.85 + e * 0.12;
+        const i = (y * w + x) * 4;
+        img.data[i] = v * 235; img.data[i + 1] = v * 250; img.data[i + 2] = v * 240; img.data[i + 3] = 255;
       }
     }
+    ctx.putImageData(img, 0, 0);
   }, { srgb: false });
 }
 

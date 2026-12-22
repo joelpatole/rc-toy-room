@@ -114,6 +114,7 @@ export class CameraRig {
       const B = this.bounds;
       this.pilotPos.x = THREE.MathUtils.clamp(this.pilotPos.x, B.minX + 0.4, B.maxX - 0.4);
       this.pilotPos.z = THREE.MathUtils.clamp(this.pilotPos.z, B.minZ + 0.4, B.maxZ - 0.4);
+      this.pilotPos.y = 1.55 + Math.max(0, B.groundAt?.(this.pilotPos.x, this.pilotPos.z) ?? 0);
       this.pos.lerp(this.pilotPos, snap ? 1 : 1 - Math.exp(-dt * 4));
       this.look.lerp(_target, snap ? 1 : 1 - Math.exp(-dt * 10));
       this.camera.fov = 50;
@@ -174,7 +175,8 @@ export class CameraRig {
     _dir.divideScalar(len);
     const origin = { x: from.x, y: from.y + 0.05, z: from.z };
     const ray = new RAPIER.Ray(origin, { x: _dir.x, y: _dir.y, z: _dir.z });
-    const hit = this.physics.world.castRay(ray, len, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, undefined, vehicle.sim.body);
+    const hit = this.physics.world.castRay(ray, len, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, undefined, vehicle.sim.body,
+      (c) => !this.physics.colliderTags.get(c.handle)?.noCamera);
     if (hit) {
       const t = Math.max(0.12, hit.timeOfImpact - 0.06);
       to.set(origin.x + _dir.x * t, origin.y + _dir.y * t, origin.z + _dir.z * t);

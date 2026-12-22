@@ -11,4 +11,4 @@ export const CREDITS = [
   { what: 'Furniture Kit (plants, lamps, monitor, books)', who: 'Kenney', url: 'https://kenney.nl/assets/furniture-kit', license: 'CC0 1.0' },
 ];
 
-export const CREDITS_NOTE = 'Models were re-oriented, rescaled and partly simplified. Car names describe the look of the models only; no endorsement by the manufacturers or authors is implied. The room and all other props are procedural.';
+export const CREDITS_NOTE = 'Models were re-oriented, rescaled and partly simplified. Car names describe the look of the models only; no endorsement by the manufacturers or authors is implied. The room and all other props are procedural or made for this game. The Audi R8 and fish models were supplied by the project owner.';

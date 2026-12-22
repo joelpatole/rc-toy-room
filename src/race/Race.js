@@ -1,0 +1,194 @@
+const COUNTDOWN = 3.4;
+
+/** Bot pace presets: `power` scales the motor against the player's car, `corner` is cornering nerve. */
+export const DIFFICULTIES = {
+  easy: { label: 'Rookie', power: 0.88, corner: 0.6, spread: 0.02, catchUp: 0.02, ease: 0.25 },
+  pro: { label: 'Pro', power: 0.94, corner: 0.72, spread: 0.014, catchUp: 0.03, ease: 0.18 },
+  legend: { label: 'Legend', power: 1.0, corner: 0.9, spread: 0.01, catchUp: 0.03, ease: 0.06 },
+};
+
+/**
+ * Bots drive the same kind of car as the player with a matched power-to-weight
+ * ratio, so the race is about driving, not about which model you picked.
+ */
+export function botSpec(spec, playerSpec, difficulty, i) {
+  const d = DIFFICULTIES[difficulty];
+  const P = playerSpec.physics;
+  const f = d.power - i * d.spread;
+  const s = { ...spec, physics: { ...spec.physics } };
+  s.physics.engine = (P.engine / P.mass) * spec.physics.mass * f;
+  s.physics.maxSpeed = P.maxSpeed * f;
+  s.physics.grip = Math.max(spec.physics.grip, 2.4);
+  s.physics.sideStiffness = Math.max(spec.physics.sideStiffness, 1.1);
+  return s;
+}
+
+/**
+ * Race rules: countdown, laps, positions, turbo pads, recovery, results.
+ * Racers need { sim, boostEnergy, fixedUpdate(input, dt), placeAt(position, yaw) }.
+ */
+export class Race {
+  constructor(track, laps, difficulty = 'pro', events = {}) {
+    this.difficulty = DIFFICULTIES[difficulty];
+    this.track = track;
+    this.laps = laps;
+    this.events = events; // { onCount(n), onGo(), onLap(racer, time, best), onFinish(racer), onPad(racer), onRecover(racer) }
+    this.racers = [];
+    this.state = 'grid';
+    this.time = 0;
+  }
+
+  add(car, { name, isPlayer = false, ai = null, color = '#fff' }) {
+    car.racer = { name, isPlayer, color };
+    this.racers.push(Object.assign(car, { ai, isPlayer }));
+    return car;
+  }
+
+  /** Put everyone on the grid; `order[slot]` = racer. */
+  start(order) {
+    this.order = order;
+    this.time = 0;
+    this.countdown = COUNTDOWN;
+    this.lastCount = 4;
+    this.state = 'countdown';
+    this.finishers = [];
+    order.forEach((car, slot) => {
+      const g = this.track.gridSlot(slot);
+      car.placeAt(g.position, g.yaw);
+      car.boostEnergy = 60;
+      car.sim.power = 1;
+      Object.assign(car, { index: g.index, progress: g.index, lat: 0, lapStart: 0, lap: 0, best: Infinity, laps: [], finished: false, finishTime: 0, stuck: 0, off: 0, wrongWay: 0, place: slot + 1, padTime: 0, maxProgress: g.index });
+      car.ai && (car.ai.time = 0);
+    });
+    this.rank();
+  }
+
+  get player() {
+    return this.racers.find((r) => r.isPlayer);
+  }
+
+  /** One physics step. `playerInput` is ignored until the lights go green. */
+  fixedStep(playerInput, dt, idle) {
+    if (this.state === 'grid') return;
+    if (this.state === 'countdown') {
+      this.countdown -= dt;
+      const n = Math.ceil(this.countdown);
+      if (n !== this.lastCount && n >= 1 && n <= 3) { this.lastCount = n; this.events.onCount?.(n); }
+      if (this.countdown <= 0) { this.state = 'racing'; this.events.onGo?.(); }
+    } else this.time += dt;
+    const go = this.state !== 'countdown';
+    for (const car of this.racers) {
+      if (go) this.track_(car, dt);
+      let input = idle;
+      if (go && car.ai) {
+        input = car.ai.drive(car, this.racers, dt);
+        if (car.finished) input = { ...input, boost: false, throttle: Math.min(input.throttle, 0.45) };
+      } else if (go && car.isPlayer && !car.finished) input = playerInput;
+      if (go && car.ai && !car.isPlayer) this.balance(car);
+      car.fixedUpdate(input, dt);
+      if (!go) this.hold(car);
+    }
+    if (go) this.rank();
+  }
+
+  /** Keep the car on its grid slot during the countdown. */
+  hold(car) {
+    const v = car.sim.body.linvel();
+    car.sim.body.setLinvel({ x: 0, y: v.y, z: 0 }, true);
+  }
+
+  /**
+   * Keep the pack together: bots that fall behind the player find a little
+   * extra power (`catchUp`), and a runaway leader eases off (`ease`).
+   */
+  balance(car) {
+    const p = this.player;
+    if (!p || car.finished) { car.sim.power = 1; return; }
+    const D = this.difficulty;
+    const gap = (p.progress - car.progress) * this.track.step; // + = the bot is behind
+    car.sim.power = 1 + (gap > 0 ? Math.min(D.catchUp, gap * 0.006) : -Math.min(D.ease, Math.max(0, -gap - 2) * 0.009));
+  }
+
+  track_(car, dt) {
+    const T = this.track;
+    const pos = car.sim.body.translation();
+    const near = T.nearest(pos, car.index);
+    car.progress += near.i - car.index;
+    car.index = near.i;
+    car.lat = near.lat;
+    car.maxProgress = Math.max(car.maxProgress, car.progress);
+
+    // Turbo pads fling the car along the track
+    car.padTime = Math.max(0, car.padTime - dt);
+    if (car.sim.wheelsInContact() > 0 && T.padAt(near.i, near.lat)) {
+      const t = T.at(near.i).t, v = car.sim.body.linvel();
+      const along = v.x * t.x + v.y * t.y + v.z * t.z;
+      const cap = car.sim.spec.physics.maxSpeed * 1.4;
+      if (along > 0.5 && along < cap) {
+        const add = Math.min(cap - along, 26 * dt);
+        car.sim.body.setLinvel({ x: v.x + t.x * add, y: v.y + t.y * add, z: v.z + t.z * add }, true);
+      }
+      if (car.padTime <= 0 && along > 0.5) this.events.onPad?.(car);
+      car.padTime = 0.6;
+    }
+
+    // Barrier glance-off: a car nosing into the wall is turned back along the track instead of sticking
+    const fw = car.sim.forward(), tg = T.at(near.i).t;
+    const cross = fw.z * tg.x - fw.x * tg.z; // + = pointing to the driver's right of the track direction
+    if (Math.abs(near.lat) > T.halfWidth - 0.36 && cross * near.lat > 0.03 && fw.x * tg.x + fw.z * tg.z > -0.2 && car.sim.wheelsInContact() > 1) {
+      const w = car.sim.body.angvel();
+      car.sim.body.setAngvel({ x: w.x, y: w.y + Math.sign(cross) * 40 * dt * Math.min(1, Math.abs(cross) + 0.3), z: w.z }, true);
+    }
+
+    // Laps
+    const lap = Math.floor(car.maxProgress / T.count);
+    if (lap > car.lap && !car.finished) {
+      const lt = this.time - car.lapStart;
+      car.lap = lap;
+      car.lapStart = this.time;
+      car.laps.push(lt);
+      const best = lt < car.best;
+      car.best = Math.min(car.best, lt);
+      if (lap >= this.laps) {
+        car.finished = true;
+        car.finishTime = this.time;
+        this.finishers.push(car);
+        car.place = this.finishers.length;
+        this.events.onFinish?.(car);
+      } else this.events.onLap?.(car, lt, best);
+    }
+
+    // Wrong way / off the track / stuck
+    const f = car.sim.forward(), t = T.at(near.i).t;
+    const facing = f.x * t.x + f.y * t.y + f.z * t.z;
+    car.wrongWay = facing < -0.3 && car.sim.speed > 0.8 ? car.wrongWay + dt : 0;
+    car.off = near.dist > T.halfWidth + 1 || pos.y < -0.6 ? car.off + dt : 0;
+    const flipped = car.sim.up().y < 0.3;
+    const still = Math.abs(car.sim.speed) < 0.5;
+    car.stuck = !car.finished && still && (car.ai || flipped) ? car.stuck + dt : 0;
+    if (car.off > 0.7 || car.stuck > (car.isPlayer ? 2.5 : 1.4)) this.recover(car);
+  }
+
+  /** Put a car back on the racing line where it left it. */
+  recover(car) {
+    const T = this.track;
+    // Pick the lane with the most room so nobody is dropped on top of another car
+    let best = 0, bestRoom = -1;
+    for (const lat of [0, -0.5, 0.5]) {
+      const p = T.point(car.index, lat);
+      let room = 9;
+      for (const o of this.racers) if (o !== car) { const q = o.sim.body.translation(); room = Math.min(room, Math.hypot(q.x - p.x, q.z - p.z)); }
+      if (room > bestRoom + 0.1) { bestRoom = room; best = lat; }
+    }
+    const p = T.point(car.index, best, 0.02);
+    car.placeAt(p, T.yawAt(car.index));
+    car.stuck = car.off = car.wrongWay = 0;
+    this.events.onRecover?.(car);
+  }
+
+  rank() {
+    const F = this.finishers.length;
+    this.standings = [...this.finishers, ...this.racers.filter((r) => !r.finished).sort((a, b) => b.progress - a.progress)];
+    this.standings.forEach((c, i) => { if (i >= F) c.place = i + 1; });
+  }
+}
