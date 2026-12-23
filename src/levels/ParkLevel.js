@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Park, PARK } from '../world/park/Park.js';
+import { Cat } from '../world/park/Cat.js';
 import { loadKit } from '../world/ModelKit.js';
 import { skyGradientMaterial } from '../world/park/parkTextures.js';
 import { PropSet } from '../world/Props.js';
@@ -54,11 +55,12 @@ export class ParkLevel {
     this.setupLighting();
     await nextFrame();
     const kinds = ['fish', 'koi'];
-    const kits = await Promise.all(kinds.map(loadKit));
+    const [cat, ...kits] = await Promise.all(['cat', ...kinds].map(loadKit));
     this.park = new Park(scene, physics, Object.fromEntries(kinds.map((k, i) => [k, kits[i].scene.getObjectByName(k)])));
     onProgress(0.7, 'Filling the ponds…');
     this.props = new PropSet(scene, physics, 'park-props');
     this.buildProps();
+    this.buildCat(cat);
     this.spawn = this.park.spawn;
     this.starSpots = this.park.starSpots;
     this.mapShapes = this.park.mapShapes;
@@ -146,6 +148,31 @@ export class ParkLevel {
     this.buildSeesaw(0.5, 11.3);
   }
 
+  buildCat(model) {
+    const P = this.park, seesaw = { x0: -1.3, x1: 2.3, z0: 10.9, z1: 11.7 };
+    this.cat = new Cat(this.game, model, {
+      home: { x: 2.5, z: 5 }, bounds: this.bounds, holes: P.holes, water: P.water,
+      avoid: [...P.holes, P.sandRect, P.meadowRect, seesaw],
+    });
+  }
+
+  onContact(a, b) {
+    if ((a === this.cat.tag && b?.name === 'car') || (b === this.cat.tag && a?.name === 'car')) this.cat.onCar();
+  }
+
+  /** The cat has been sent flying. */
+  onCatHit(power) {
+    const g = this.game, p = this.cat.body.translation();
+    g.audio.meow(1);
+    g.audio.impact(1 + power * 0.4, 'soft');
+    g.cameraRig.addShake(Math.min(0.02, power * 0.003));
+    g.ui.stunt('🙀 Cat-astrophe!', 0, '#ea580c');
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, s = 0.3 + Math.random() * 0.8;
+      g.effects.particles.emit(p, { x: Math.cos(a) * s, y: 0.3 + Math.random() * 0.8, z: Math.sin(a) * s }, { color: [0.75, 0.7, 0.62], alpha: 0.5, size: 0.05, life: 0.7, grow: 1.5, gravity: 1 });
+    }
+  }
+
   /** Seesaw: plank on a revolute joint (real hinge) — drive up, tip it over. */
   buildSeesaw(x, z) {
     const { physics } = this.game;
@@ -188,10 +215,16 @@ export class ParkLevel {
 
   reset() {
     this.props.reset();
+    this.cat.reset();
     this.pondEntry = null;
   }
 
   // ─────────────────────────── physics rules ───────────────────────────
+
+  /** Every physics step, also while the garage is open. */
+  worldStep(dt, driving) {
+    this.cat.step(dt, this.game.vehicle.sim.body, driving);
+  }
 
   fixedStep(dt, ground) {
     const g = this.game;
@@ -304,7 +337,8 @@ export class ParkLevel {
     if (Math.sign(angle) !== this.seesawStartSign && Math.abs(angle) > 0.15) s.seesawFlipped = true;
   }
 
-  update(dt, elapsed) {
+  update(dt, elapsed, paused) {
+    if (!paused) this.cat.update(dt);
     const car = this.game.vehicle.root.position;
     this.park.update(dt, elapsed, car);
     // Keep a tight, sharp shadow frustum centred on the car
@@ -338,6 +372,11 @@ export class ParkLevel {
         ctx.fill();
       }
     }
+    const cat = this.cat.position;
+    ctx.font = '13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🐈', X(cat.x), Z(cat.z));
     void s;
   }
 }

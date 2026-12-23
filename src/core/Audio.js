@@ -175,6 +175,30 @@ export class AudioEngine {
     this.tone(260, 0.18, { type: 'sine', vol: 0.06 + strength * 0.08, slide: -140 });
   }
 
+  /** A cat's protest. `volume` 0..1 for distance. */
+  meow(volume = 1) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, dur = 0.55, base = 620 + Math.random() * 120;
+    const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(base * 0.8, t);
+    o.frequency.linearRampToValueAtTime(base * 1.5, t + 0.12);
+    o.frequency.linearRampToValueAtTime(base * 0.75, t + dur);
+    // The mouth opens and closes: mee-ow
+    f.type = 'bandpass';
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(2600, t);
+    f.frequency.linearRampToValueAtTime(1500, t + 0.2);
+    f.frequency.linearRampToValueAtTime(650, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.3 * volume, t + 0.05);
+    g.gain.setValueAtTime(0.3 * volume, t + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f).connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
   click() {
     this.tone(1200, 0.05, { type: 'triangle', vol: 0.08 });
   }

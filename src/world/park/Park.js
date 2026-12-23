@@ -682,7 +682,7 @@ export class Park {
       trunk.scale.set(s, h, s);
       trunk.position.set(x, h / 2, z);
       for (let k = 0; k < 4; k++) {
-        const leaf = this.mesh(leafGeo, this.mats.leaves[(k + Math.round(x)) % 3]);
+        const leaf = this.mesh(leafGeo, this.mats.leaves[THREE.MathUtils.euclideanModulo(k + Math.round(x), 3)]);
         const a = k * 1.9 + x;
         leaf.position.set(x + Math.cos(a) * 0.45 * s * (k ? 1 : 0), h + 0.3 * s + (k ? 0 : 0.5 * s), z + Math.sin(a) * 0.45 * s * (k ? 1 : 0));
         leaf.scale.setScalar((k ? 0.85 : 1.15) * s);

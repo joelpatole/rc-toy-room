@@ -443,6 +443,7 @@ export class Game {
 
   onContactForce(a, b, force) {
     if (this.state !== 'drive') return;
+    this.level.onContact?.(a, b);
     const car = a?.name === 'car' ? a : b?.name === 'car' ? b : null;
     const other = car === a ? b : a;
     let kind = 'thud';
@@ -494,6 +495,7 @@ export class Game {
     const input = driving ? this.input.state : IDLE;
     if (driving && this.level.race) this.level.raceStep(input, dt);
     else v.fixedUpdate(input, dt);
+    this.level.worldStep?.(dt, driving);
     if (!driving) return;
     this.stunts.update(v, dt);
     this.level.fixedStep(dt, ground);
@@ -516,7 +518,7 @@ export class Game {
     this.emitSurfaceDust();
     this.effects.particles.update(this.state === 'paused' ? 0 : dt);
     this.effects.skids.update();
-    this.level.update(dt, this.elapsed);
+    this.level.update(dt, this.elapsed, this.state === 'paused');
 
     if (this.state === 'garage') {
       this.cameraRig.updateGarage(v, dt);
