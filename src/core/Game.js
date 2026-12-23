@@ -6,7 +6,7 @@ import { KitchenLevel } from '../levels/KitchenLevel.js';
 import { IslandLevel } from '../levels/IslandLevel.js';
 import { SpeedwayLevel, NeonLevel, CanyonLevel } from '../levels/RaceLevel.js';
 import { Vehicle } from '../vehicles/Vehicle.js';
-import { CARS, carById } from '../vehicles/carCatalog.js';
+import { CARS, REPLACED, carById } from '../vehicles/carCatalog.js';
 import { loadCarModels } from '../vehicles/ModelLoader.js';
 import { SkidMarks, Particles } from '../vehicles/Effects.js';
 import { Collectibles } from '../gameplay/Collectibles.js';
@@ -171,7 +171,7 @@ export class Game {
     try {
       const s = JSON.parse(localStorage.getItem('rc-selection'));
       const car = carById(s?.carId);
-      if (s && car && car.id === s.carId) return { level, difficulty, category: car.category, carId: car.id, paint: car.paints.includes(s.paint) ? s.paint : car.paints[0] };
+      if (s && (car.id === s.carId || REPLACED[s.carId])) return { level, difficulty, category: car.category, carId: car.id, paint: car.paints.includes(s.paint) ? s.paint : car.paints[0] };
     } catch { /* ignore */ }
     return { level, difficulty, category: 'speed', carId: CARS[0].id, paint: CARS[0].paints[0] };
   }

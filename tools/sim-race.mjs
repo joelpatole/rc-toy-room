@@ -19,13 +19,13 @@ import { Race, DIFFICULTIES, botSpec, raceSpec } from '../src/race/Race.js';
 
 const DT = 1 / 120;
 const IDLE = { throttle: 0, steer: 0, brake: false, boost: false };
-const [, , a1, difficulty = 'pro', racesArg = '4', carId = 'huracan'] = process.argv;
+const [, , a1, difficulty = 'pro', racesArg = '4', carId = 'koenigsegg'] = process.argv;
 
 if (a1 === '--plot') {
   const out = {};
   for (const [id, def] of Object.entries(TRACKS)) {
     const t = new Track(def);
-    const ai = new RaceAI(t, carById('huracan'), { corner: 0.8 });
+    const ai = new RaceAI(t, carById('koenigsegg'), { corner: 0.8 });
     const xz = (lat) => t.samples.map((s, i) => { const p = t.point(i, typeof lat === 'number' ? lat : lat[i]); return [p.x, p.z]; });
     out[id] = { length: t.length, minR: 1 / Math.max(...t.samples.map((s) => Math.abs(s.k))), left: xz(-t.halfWidth), right: xz(t.halfWidth), line: xz(t.line.lat), speed: ai.speeds };
   }
