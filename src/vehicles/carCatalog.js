@@ -17,12 +17,12 @@ export const CATEGORIES = [
 export const CARS = [
   // ───────────────────────────── SPEED ─────────────────────────────
   {
-    id: 'huracan',
+    id: 'koenigsegg',
     category: 'speed',
-    name: 'Lamborghini Huracán',
-    tagline: 'V10 wedge of pure acceleration',
-    model: { url: 'models/cars/speed_1.glb', paint: ['body', 'mirrir body', 'mirrir body.001'] },
-    paints: ['#6fae1c', '#ff9800', '#fdd835', '#e53935', '#f5f5f5', '#1e1e1e'],
+    name: 'Koenigsegg One:1',
+    tagline: 'Twin-turbo V8 — brutal acceleration',
+    model: { url: 'models/cars/speed_koenigsegg.glb', paint: ['kg_body'] },
+    paints: ['#ff6d00', '#1b1c1f', '#c9ced6', '#6fae1c', '#1e6fe0', '#fdd835'],
     body: {
       style: 'wedge',
       length: 0.46, width: 0.2, height: 0.12,
@@ -32,7 +32,7 @@ export const CARS = [
     wheel: { radius: 0.048, width: 0.042, base: 0.27, track: 0.175, frontBias: 0.02 },
     physics: {
       mass: 1.55, engine: 12, maxSpeed: 7.6, reverseSpeed: 2.6, brake: 0.9,
-      steer: 0.48, grip: 2.4, sideStiffness: 1.1,
+      steer: 0.48, grip: 2.6, sideStiffness: 1.1,
       suspRest: 0.032, suspTravel: 0.022, stiffness: 260, compression: 12, relaxation: 14,
       comY: -0.03, rideClearance: 0.016,
     },
@@ -63,10 +63,10 @@ export const CARS = [
   {
     id: 'gtr',
     category: 'speed',
-    name: 'Nissan Skyline GT-R',
+    name: 'Nissan GT-R Nismo',
     tagline: 'AWD Godzilla — razor-sharp handling',
-    model: { url: 'models/cars/speed_gtr.glb', paint: ['chasis', 'chasis_NONE'] },
-    paints: ['#123fa8', '#e0e0e0', '#c62828', '#ffb300', '#212121'],
+    model: { url: 'models/cars/speed_gtr_nismo.glb', paint: ['gtr_body'] },
+    paints: ['#e4e2dc', '#123fa8', '#c62828', '#ffb300', '#212121'],
     body: {
       style: 'fastback',
       length: 0.45, width: 0.19, height: 0.125,
@@ -76,18 +76,18 @@ export const CARS = [
     wheel: { radius: 0.045, width: 0.04, base: 0.255, track: 0.152, frontBias: 0.0 },
     physics: {
       mass: 1.5, engine: 10.4, maxSpeed: 6.9, reverseSpeed: 2.6, brake: 1.0,
-      steer: 0.55, grip: 2.8, sideStiffness: 1.25,
+      steer: 0.55, grip: 3.5, sideStiffness: 1.25,
       suspRest: 0.032, suspTravel: 0.02, stiffness: 280, compression: 13, relaxation: 15,
       comY: -0.032, rideClearance: 0.016,
     },
     stats: { speed: 85, accel: 85, handling: 100, offroad: 30 },
   },
   {
-    id: 'f40',
+    id: 'f12',
     category: 'speed',
-    name: 'Ferrari F40',
-    tagline: 'Twin-turbo legend — highest top speed',
-    model: { url: 'models/cars/speed_3.glb', paint: ['bodywork'] },
+    name: 'Ferrari F12 Berlinetta',
+    tagline: 'Front-engined V12 — highest top speed',
+    model: { url: 'models/cars/speed_f12.glb', paint: ['f12_body'] },
     paints: ['#c41a0c', '#ffd400', '#212121', '#1565c0', '#eeeeee'],
     body: {
       style: 'wedge',
@@ -98,7 +98,7 @@ export const CARS = [
     wheel: { radius: 0.049, width: 0.042, base: 0.275, track: 0.176, frontBias: 0.01 },
     physics: {
       mass: 1.6, engine: 11.2, maxSpeed: 8.3, reverseSpeed: 2.6, brake: 0.9,
-      steer: 0.45, grip: 2.3, sideStiffness: 1.05,
+      steer: 0.45, grip: 2.7, sideStiffness: 1.05,
       suspRest: 0.032, suspTravel: 0.02, stiffness: 260, compression: 12, relaxation: 14,
       comY: -0.03, rideClearance: 0.016,
     },
@@ -125,6 +125,28 @@ export const CARS = [
       comY: -0.028, rideClearance: 0.016,
     },
     stats: { speed: 88, accel: 92, handling: 78, offroad: 30 },
+  },
+  {
+    id: 'porsche911',
+    category: 'speed',
+    name: 'Porsche 911 Turbo',
+    tagline: 'Rear-engined icon — huge brakes',
+    model: { url: 'models/cars/speed_911.glb', paint: ['p911_body'] },
+    paints: ['#12a5c9', '#f2f2f0', '#d5001c', '#ffd100', '#1b1c1f', '#6b7075'],
+    body: {
+      style: 'fastback',
+      length: 0.45, width: 0.19, height: 0.12,
+      cabin: { start: 0.3, end: 0.78, height: 0.052, taper: 0.62 },
+      wing: true, scoop: false,
+    },
+    wheel: { radius: 0.045, width: 0.04, base: 0.25, track: 0.153, frontBias: 0.0 },
+    physics: {
+      mass: 1.55, engine: 11.8, maxSpeed: 7.5, reverseSpeed: 2.6, brake: 1.1,
+      steer: 0.52, grip: 2.8, sideStiffness: 1.15,
+      suspRest: 0.032, suspTravel: 0.021, stiffness: 270, compression: 12, relaxation: 14,
+      comY: -0.031, rideClearance: 0.016,
+    },
+    stats: { speed: 94, accel: 98, handling: 92, offroad: 28 },
   },
 
   // ───────────────────────────── TRUCKS ─────────────────────────────
@@ -216,7 +238,31 @@ export const CARS = [
     },
     stats: { speed: 55, accel: 70, handling: 70, offroad: 95 },
   },
+  {
+    id: 'hilux',
+    category: 'truck',
+    name: 'Toyota Hilux GR',
+    tagline: 'Unbreakable — quick and tough',
+    model: { url: 'models/cars/truck_hilux.glb', paint: ['hilux_body'], wheelScale: 1.3 },
+    paints: ['#eceff1', '#c62828', '#ef6c00', '#1e4e8c', '#2b2b2b', '#8d8468'],
+    body: {
+      style: 'pickup',
+      length: 0.5, width: 0.2, height: 0.19,
+      cabin: { start: 0.28, end: 0.66, height: 0.07, taper: 0.9 },
+      bed: true, roofRack: false, roundLights: false,
+    },
+    wheel: { radius: 0.05, width: 0.035, base: 0.294, track: 0.143, frontBias: 0.0 },
+    physics: {
+      mass: 2.2, engine: 14.2, maxSpeed: 5.5, reverseSpeed: 2.4, brake: 1.2,
+      steer: 0.53, grip: 3.1, sideStiffness: 1.25,
+      suspRest: 0.062, suspTravel: 0.047, stiffness: 105, compression: 7, relaxation: 9,
+      comY: -0.05, rideClearance: 0.04,
+    },
+    stats: { speed: 69, accel: 79, handling: 74, offroad: 96 },
+  },
 ];
 
 export const carsByCategory = (cat) => CARS.filter((c) => c.category === cat);
-export const carById = (id) => CARS.find((c) => c.id === id) ?? CARS[0];
+/** Cars that were replaced: a saved choice of the old one selects the new one. */
+export const REPLACED = { f40: 'f12', huracan: 'koenigsegg' };
+export const carById = (id) => CARS.find((c) => c.id === (REPLACED[id] ?? id)) ?? CARS[0];

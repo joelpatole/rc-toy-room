@@ -60,15 +60,16 @@ speed, steering that eases in, stability control, and a steering aid that stops 
 keys from swinging the car from barrier to barrier. You still have to steer: touching a
 barrier costs speed. Races also remember their own camera, starting with Chase Cam.
 
-### Garage — 5 speed cars and 4 trucks
+### Garage — 6 speed cars and 5 trucks
 
 | Speed | Trucks |
 | --- | --- |
-| Lamborghini Huracán | Mitsubishi L200 Triton |
+| Koenigsegg One:1 | Mitsubishi L200 Triton |
 | Audi R8 V10 | Ford F-150 Raptor-style pickup |
-| Nissan Skyline GT-R | Monster Jeep |
-| Ferrari F40 | Land Rover Range Rover |
-| Ford Mustang GT | |
+| Nissan GT-R Nismo | Monster Jeep |
+| Ferrari F12 Berlinetta | Land Rover Range Rover |
+| Ford Mustang GT | Toyota Hilux GR |
+| Porsche 911 Turbo | |
 
 Each car has its own mass, motor force, grip, steering, suspension and top
 speed. The wheelbase, track, wheel radius and ride height are measured from
@@ -123,6 +124,16 @@ CASUAL=1 node tools/sim-race.mjs     # same with a slow-reacting key-tapping dri
 
 # rebuild the treasure and scenery models, or the R8 (needs Blender 4.x)
 blender -b --factory-startup -P tools/blender/build_models.py -- public/models
+# Ferrari F12, from the original .blend (-Y blocks scripts stored in the file)
+blender -b --factory-startup -Y ferrari.blend -P tools/blender/convert_f12.py -- public/models/cars/speed_f12.glb
+# Nissan GT-R Nismo, the same way
+blender -b --factory-startup -Y Nissan_GTR_nismo_2022.blend -P tools/blender/convert_gtr.py -- public/models/cars/speed_gtr_nismo.glb
+# Koenigsegg, the same way
+blender -b --factory-startup -Y Koenigsegg_alterado.blend -P tools/blender/convert_koenigsegg.py -- public/models/cars/speed_koenigsegg.glb
+# Porsche 911, which also needs its texture folder
+blender -b --factory-startup -Y porsche_blend.blend -P tools/blender/convert_porsche.py -- textures public/models/cars/speed_911.glb
+# Toyota Hilux (an STL: only a shape, so the script works out the materials)
+blender -b --factory-startup -P tools/blender/convert_hilux.py -- hilux.stl public/models/cars/truck_hilux.glb
 # pond fish: see the examples at the top of tools/blender/convert_fish.py
 ```
 
@@ -171,7 +182,7 @@ src/
     surfaces.js            grip and drag of every ground type
     VehiclePhysics.js      ray-cast vehicle: engine, brakes, steering, aero, air control
   vehicles/
-    carCatalog.js          the 9 cars, categories, tuning
+    carCatalog.js          the 11 cars, categories, tuning
     ModelLoader.js         GLB loading, measurement → physics wheel geometry, repainting
     CarModel.js            procedural fallback car bodies and wheels
     Vehicle.js             physics + visuals + effects glue
