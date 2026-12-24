@@ -66,7 +66,7 @@ barrier costs speed. Races also remember their own camera, starting with Chase C
 | --- | --- |
 | Koenigsegg One:1 | Mitsubishi L200 Triton |
 | Audi R8 V10 | Ford F-150 Raptor-style pickup |
-| Nissan GT-R Nismo | Monster Jeep |
+| Nissan GT-R Nismo | Hyundai Tucson GT |
 | Ferrari F12 Berlinetta | Land Rover Range Rover |
 | Ford Mustang GT | Toyota Hilux GR |
 | Porsche 911 Turbo | Range Rover Sport |
@@ -139,6 +139,8 @@ blender -b --factory-startup -Y porsche_blend.blend -P tools/blender/convert_por
 blender -b --factory-startup -P tools/blender/convert_hilux.py -- hilux.stl public/models/cars/truck_hilux.glb
 # Range Rover Sport, from the .obj
 blender -b --factory-startup -P tools/blender/convert_rrsport.py -- "2016 Custom Range Rover Sport.obj" public/models/cars/truck_rrsport.glb
+# Hyundai Tucson GT, from the .blend
+blender -b --factory-startup -Y "HYUNDAI TUCSON GT.blend" -P tools/blender/convert_tucson.py -- public/models/cars/truck_tucson.glb
 # Park cat: simplifies the statue, adds a skeleton and the running and tumbling animations
 blender -b --factory-startup -P tools/blender/convert_cat.py -- "Cat Curious Pose.glb" public/models/cat.glb
 # Toy Room figure: doll size, on a stand
