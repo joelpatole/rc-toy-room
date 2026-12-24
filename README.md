@@ -105,7 +105,7 @@ a gap jump, and kicker ramps.
 
 Dynamic objects: 10 bowling pins, a ~40-piece domino trail, a 36-block wooden
 tower, an ABC block pyramid, a soda-can pyramid, cardboard boxes, a soccer ball and goal,
-a basketball, a beach ball, tennis balls, pillows, a teddy bear, an office chair on casters,
+a basketball, a beach ball, tennis balls, pillows, a teddy bear, a figure on a stand, an office chair on casters,
 and desk items (laptop, mug, pencils, books, puzzle cube, can).
 
 Challenges: collect 20 stars, Treasure Hunter, Strike!, Domino Effect, Timber!, ABC Smash, Can
@@ -139,6 +139,8 @@ blender -b --factory-startup -Y porsche_blend.blend -P tools/blender/convert_por
 blender -b --factory-startup -P tools/blender/convert_hilux.py -- hilux.stl public/models/cars/truck_hilux.glb
 # Park cat: simplifies the statue, adds a skeleton and the running and tumbling animations
 blender -b --factory-startup -P tools/blender/convert_cat.py -- "Cat Curious Pose.glb" public/models/cat.glb
+# Toy Room figure: doll size, on a stand
+blender -b --factory-startup -P tools/blender/convert_figure.py -- woman_63_5K.glb public/models/figure.glb
 # pond fish: see the examples at the top of tools/blender/convert_fish.py
 ```
 
