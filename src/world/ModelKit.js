@@ -14,16 +14,17 @@ const _v = new THREE.Vector3();
 
 export async function loadKit(name) {
   if (!files.has(name)) {
-    files.set(name, new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`).then((g) => new Kit(name, g.scene))
+    files.set(name, new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`).then((g) => new Kit(name, g.scene, g.animations))
       .catch((err) => { files.delete(name); throw err; }));
   }
   return files.get(name);
 }
 
 class Kit {
-  constructor(name, scene) {
+  constructor(name, scene, animations) {
     this.name = name;
     this.scene = scene;
+    this.animations = animations;
   }
 
   /** Clone of one model, optionally scaled so its largest dimension is `size` metres. */

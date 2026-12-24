@@ -80,6 +80,9 @@ get oversized RC tyres and soft long-travel suspension. Most cars are repaintabl
 
 - **Empty swimming pool:** skate-bowl style, with rounded wall-to-floor transitions, a shallow end, a deep end and an entry ramp. You can ride the walls and launch out above the deck.
 - **Playground:** a sand pit with a tower and a ramp up to its platform, a straight slide and a wavy slide, swings, and a seesaw on a real physics hinge.
+- **The cat:** it runs around the Park and likes to dash across right in front of the car.
+  - Hit it and it goes tumbling with real physics, then gets up, sees stars for a moment and bolts. It is never hurt.
+  - It climbs out by itself if you knock it into a pond or the pool. It is the 🐈 on the minimap.
 - **Fish ponds:** two rectangular ponds with discus fish and koi that glide, shoal with their own kind and scatter from the car.
   - The long pond has drive-in and drive-out ramps, so you can drive along the bottom with the fish.
   - In the water you get buoyancy, drag, splashes, bubbles, a blue underwater fog view, and fish that swim away from the car.
@@ -134,6 +137,8 @@ blender -b --factory-startup -Y Koenigsegg_alterado.blend -P tools/blender/conve
 blender -b --factory-startup -Y porsche_blend.blend -P tools/blender/convert_porsche.py -- textures public/models/cars/speed_911.glb
 # Toyota Hilux (an STL: only a shape, so the script works out the materials)
 blender -b --factory-startup -P tools/blender/convert_hilux.py -- hilux.stl public/models/cars/truck_hilux.glb
+# Park cat: simplifies the statue, adds a skeleton and the running and tumbling animations
+blender -b --factory-startup -P tools/blender/convert_cat.py -- "Cat Curious Pose.glb" public/models/cat.glb
 # pond fish: see the examples at the top of tools/blender/convert_fish.py
 ```
 
@@ -194,6 +199,7 @@ src/
     ModelKit.js            loads treasures.glb / scenery.glb, renders thumbnails
     Builder.js             mesh + collider + minimap helpers for new maps
     park/Park.js           park world: ground with holes, surfaces, pool bowl, ponds, playground, trees
+    park/Cat.js            the cat: wandering, crossing the road, being knocked over, getting up
     park/Fish.js           discus and koi: swimming animation, shoaling, flee from the car
     park/TallGrass.js      instanced grass blades with wind + push-aside shader
     park/parkTextures.js   lawn, sand, tiles, pool tiles, pebbles, caustics, sky
