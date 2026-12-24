@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Room, ROOM } from '../world/Room.js';
 import { Props } from '../world/Props.js';
+import { loadKit } from '../world/ModelKit.js';
 import { loadDecor } from '../world/Decor.js';
 import { STAR_MISSION, ROOM_MISSIONS, COMMON_MISSIONS } from '../gameplay/Missions.js';
 
@@ -33,7 +34,7 @@ export class RoomLevel {
     onProgress(0.2, 'Building the room…');
     this.room = new Room(scene, physics);
     onProgress(0.5, 'Placing toys…');
-    this.props = new Props(scene, physics, this.room);
+    this.props = new Props(scene, physics, this.room, { figure: (await loadKit('figure')).get('figure') });
     onProgress(0.6, 'Loading furniture…');
     await loadDecor(this.room, physics, (p) => onProgress(0.6 + p * 0.4, 'Loading furniture…'));
     this.spawn = this.room.spawn;

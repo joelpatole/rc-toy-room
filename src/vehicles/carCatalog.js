@@ -260,6 +260,28 @@ export const CARS = [
     },
     stats: { speed: 69, accel: 79, handling: 74, offroad: 96 },
   },
+  {
+    id: 'rrsport',
+    category: 'truck',
+    name: 'Range Rover Sport',
+    tagline: 'Supercharged V8 — luxury with a launch',
+    model: { url: 'models/cars/truck_rrsport.glb', paint: ['rrs_body'], wheelScale: 1.15 },
+    paints: ['#b3121d', '#eceff1', '#23262b', '#1f4f8f', '#1f5a3a', '#c9a25a'],
+    body: {
+      style: 'boxy',
+      length: 0.48, width: 0.2, height: 0.18,
+      cabin: { start: 0.25, end: 0.95, height: 0.07, taper: 0.9 },
+      spare: false, roofRack: false, bed: false, roundLights: false,
+    },
+    wheel: { radius: 0.044, width: 0.038, base: 0.288, track: 0.165, frontBias: 0.0 },
+    physics: {
+      mass: 2.4, engine: 16.4, maxSpeed: 5.8, reverseSpeed: 2.4, brake: 1.3,
+      steer: 0.5, grip: 3.0, sideStiffness: 1.25,
+      suspRest: 0.05, suspTravel: 0.036, stiffness: 140, compression: 8, relaxation: 10,
+      comY: -0.05, rideClearance: 0.03,
+    },
+    stats: { speed: 74, accel: 84, handling: 78, offroad: 82 },
+  },
 ];
 
 export const carsByCategory = (cat) => CARS.filter((c) => c.category === cat);

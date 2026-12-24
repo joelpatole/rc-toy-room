@@ -60,7 +60,7 @@ speed, steering that eases in, stability control, and a steering aid that stops 
 keys from swinging the car from barrier to barrier. You still have to steer: touching a
 barrier costs speed. Races also remember their own camera, starting with Chase Cam.
 
-### Garage — 6 speed cars and 5 trucks
+### Garage — 6 speed cars and 6 trucks
 
 | Speed | Trucks |
 | --- | --- |
@@ -69,7 +69,7 @@ barrier costs speed. Races also remember their own camera, starting with Chase C
 | Nissan GT-R Nismo | Monster Jeep |
 | Ferrari F12 Berlinetta | Land Rover Range Rover |
 | Ford Mustang GT | Toyota Hilux GR |
-| Porsche 911 Turbo | |
+| Porsche 911 Turbo | Range Rover Sport |
 
 Each car has its own mass, motor force, grip, steering, suspension and top
 speed. The wheelbase, track, wheel radius and ride height are measured from
@@ -105,7 +105,7 @@ a gap jump, and kicker ramps.
 
 Dynamic objects: 10 bowling pins, a ~40-piece domino trail, a 36-block wooden
 tower, an ABC block pyramid, a soda-can pyramid, cardboard boxes, a soccer ball and goal,
-a basketball, a beach ball, tennis balls, pillows, a teddy bear, an office chair on casters,
+a basketball, a beach ball, tennis balls, pillows, a teddy bear, a figure on a stand, an office chair on casters,
 and desk items (laptop, mug, pencils, books, puzzle cube, can).
 
 Challenges: collect 20 stars, Treasure Hunter, Strike!, Domino Effect, Timber!, ABC Smash, Can
@@ -137,8 +137,12 @@ blender -b --factory-startup -Y Koenigsegg_alterado.blend -P tools/blender/conve
 blender -b --factory-startup -Y porsche_blend.blend -P tools/blender/convert_porsche.py -- textures public/models/cars/speed_911.glb
 # Toyota Hilux (an STL: only a shape, so the script works out the materials)
 blender -b --factory-startup -P tools/blender/convert_hilux.py -- hilux.stl public/models/cars/truck_hilux.glb
+# Range Rover Sport, from the .obj
+blender -b --factory-startup -P tools/blender/convert_rrsport.py -- "2016 Custom Range Rover Sport.obj" public/models/cars/truck_rrsport.glb
 # Park cat: simplifies the statue, adds a skeleton and the running and tumbling animations
 blender -b --factory-startup -P tools/blender/convert_cat.py -- "Cat Curious Pose.glb" public/models/cat.glb
+# Toy Room figure: doll size, on a stand
+blender -b --factory-startup -P tools/blender/convert_figure.py -- woman_63_5K.glb public/models/figure.glb
 # pond fish: see the examples at the top of tools/blender/convert_fish.py
 ```
 

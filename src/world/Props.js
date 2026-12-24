@@ -27,10 +27,9 @@ export class PropSet {
   }
 
   reset() {
-    for (const p of this.all) {
-      resetBody(p.body, p.home);
-      p.body.sleep();
-    }
+    // Left awake on purpose: a body put to sleep here keeps its old place in the collision
+    // search, and the car would drive straight through it. They doze off by themselves.
+    for (const p of this.all) resetBody(p.body, p.home);
   }
 
   /** Number of props in `group` whose up-vector tilted more than ~50°. */
@@ -63,7 +62,7 @@ export class PropSet {
  * for the mission system (how many are knocked over / off the desk / etc.).
  */
 export class Props extends PropSet {
-  constructor(scene, physics, room) {
+  constructor(scene, physics, room, models) {
     super(scene, physics);
     this.room = room;
 
@@ -77,6 +76,7 @@ export class Props extends PropSet {
     this.buildChair();
     this.buildBalls();
     this.buildSoftToys();
+    this.buildFigure(models.figure);
   }
 
   // ─────────────────────────── builders ───────────────────────────
@@ -349,6 +349,24 @@ export class Props extends PropSet {
       t.position.set(x, 0.033, z);
       this.add(t, { type: 'sphere', r: 0.033 }, { density: 370, restitution: 0.75, linearDamping: 0.15, angularDamping: 0.3, ccd: true, sound: 'ball' }, 'balls');
     }
+  }
+
+  /** Collectible figure on a round stand: one light, convex piece of plastic, so it topples in one go. */
+  buildFigure(model) {
+    model.position.set(-0.35, 0.001, -0.25);
+    model.rotation.y = 0.25;
+    const pts = [], v = new THREE.Vector3();
+    // The stand as two exact rings, so the figure rests perfectly flat
+    for (let i = 0; i < 48; i++) pts.push(Math.cos((i / 24) * Math.PI * 2) * 0.077, i < 24 ? 0 : 0.014, Math.sin((i / 24) * Math.PI * 2) * 0.077);
+    model.updateMatrixWorld(true);
+    const inverse = model.matrixWorld.clone().invert();
+    model.traverse((o) => {
+      if (!o.isMesh || o.material.name === 'stand') return;
+      const pos = o.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) pts.push(...v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inverse));
+    });
+    this.add(model, { type: 'convex', points: new Float32Array(pts) },
+      { density: 100, friction: 0.5, restitution: 0.25, angularDamping: 0.3, sound: 'click' }, 'figure');
   }
 
   buildSoftToys() {
