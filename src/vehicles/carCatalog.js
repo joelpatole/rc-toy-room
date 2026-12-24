@@ -195,26 +195,26 @@ export const CARS = [
     stats: { speed: 75, accel: 75, handling: 65, offroad: 90 },
   },
   {
-    id: 'bigfoot',
+    id: 'tucson',
     category: 'truck',
-    name: 'Monster Jeep',
-    tagline: 'Giant tyres, huge air, crushes toys',
-    model: { url: 'models/cars/truck_3.glb', paint: ['Body'] },
-    paints: ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#ffffff'],
+    name: 'Hyundai Tucson GT',
+    tagline: 'Light and nimble — loves a tight corner',
+    model: { url: 'models/cars/truck_tucson.glb', paint: ['tuc_body'], wheelScale: 1.15 },
+    paints: ['#a9b0b7', '#f1f3f4', '#c21f2b', '#1d5fa8', '#0f4d46', '#26282c'],
     body: {
-      style: 'pickup',
-      length: 0.42, width: 0.2, height: 0.17,
-      cabin: { start: 0.3, end: 0.62, height: 0.065, taper: 0.88 },
-      bed: true, monster: true, roundLights: false,
+      style: 'boxy',
+      length: 0.45, width: 0.19, height: 0.17,
+      cabin: { start: 0.25, end: 0.92, height: 0.065, taper: 0.85 },
+      spare: false, roofRack: false, bed: false, roundLights: false,
     },
-    wheel: { radius: 0.095, width: 0.075, base: 0.29, track: 0.27, frontBias: 0.0 },
+    wheel: { radius: 0.042, width: 0.038, base: 0.268, track: 0.152, frontBias: 0.0 },
     physics: {
-      mass: 2.5, engine: 17.6, maxSpeed: 5.3, reverseSpeed: 2.4, brake: 1.2,
-      steer: 0.5, grip: 3.0, sideStiffness: 1.2,
-      suspRest: 0.08, suspTravel: 0.065, stiffness: 80, compression: 6, relaxation: 8,
-      comY: -0.06, rideClearance: 0.07,
+      mass: 1.95, engine: 12.9, maxSpeed: 5.6, reverseSpeed: 2.4, brake: 1.15,
+      steer: 0.54, grip: 3.15, sideStiffness: 1.3,
+      suspRest: 0.05, suspTravel: 0.036, stiffness: 130, compression: 8, relaxation: 10,
+      comY: -0.05, rideClearance: 0.03,
     },
-    stats: { speed: 65, accel: 90, handling: 60, offroad: 95 },
+    stats: { speed: 71, accel: 80, handling: 84, offroad: 80 },
   },
   {
     id: 'rangerover',
@@ -286,5 +286,5 @@ export const CARS = [
 
 export const carsByCategory = (cat) => CARS.filter((c) => c.category === cat);
 /** Cars that were replaced: a saved choice of the old one selects the new one. */
-export const REPLACED = { f40: 'f12', huracan: 'koenigsegg' };
+export const REPLACED = { f40: 'f12', huracan: 'koenigsegg', bigfoot: 'tucson' };
 export const carById = (id) => CARS.find((c) => c.id === (REPLACED[id] ?? id)) ?? CARS[0];
