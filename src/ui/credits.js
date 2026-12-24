@@ -8,4 +8,4 @@ export const CREDITS = [
   { what: 'Furniture Kit (plants, lamps, monitor, books)', who: 'Kenney', url: 'https://kenney.nl/assets/furniture-kit', license: 'CC0 1.0' },
 ];
 
-export const CREDITS_NOTE = 'Models were re-oriented, rescaled and partly simplified. Car names describe the look of the models only; no endorsement by the manufacturers or authors is implied. The room and all other props are procedural or made for this game. The Audi R8, Ferrari F12, Nissan GT-R, Koenigsegg, Porsche 911, Toyota Hilux, cat, toy figure and fish models were supplied by the project owner.';
+export const CREDITS_NOTE = 'Models were re-oriented, rescaled and partly simplified. Car names describe the look of the models only; no endorsement by the manufacturers or authors is implied. The room and all other props are procedural or made for this game. The Audi R8, Ferrari F12, Nissan GT-R, Koenigsegg, Porsche 911, Toyota Hilux, Range Rover Sport, cat, toy figure and fish models were supplied by the project owner.';
