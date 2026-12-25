@@ -111,7 +111,8 @@ for (const id of ids) {
     world.createCollider(RAPIER.ColliderDesc.cuboid(60, 0.5, 60).setTranslation(0, -0.5, 0).setFriction(0.9));
     track.addColliders(RAPIER, world);
     let slips = 0;
-    const race = new Race(track, def.laps, difficulty, { onSlip: () => slips++, onRecover: (c) => { c.recovered++; if (process.env.TRACE) console.log(`  recover ${c.racer.name} t=${race.time.toFixed(1)} at=${((c.index % track.count) / track.count).toFixed(2)} lat=${c.lat.toFixed(2)} up=${c.sim.up().y.toFixed(2)}`); } });
+    const stunts = {};
+    const race = new Race(track, def.laps, difficulty, { onSlip: () => slips++, onStunt: (c, type) => { if (c.isPlayer) stunts[type] = (stunts[type] ?? 0) + 1; }, onRecover: (c) => { c.recovered++; if (process.env.TRACE) console.log(`  recover ${c.racer.name} t=${race.time.toFixed(1)} at=${((c.index % track.count) / track.count).toFixed(2)} lat=${c.lat.toFixed(2)} up=${c.sim.up().y.toFixed(2)}`); } });
     race.random = mulberry(n * 31 + 7);
     const D = DIFFICULTIES[difficulty];
     const pspec = raceSpec(carById(carId));
@@ -132,11 +133,11 @@ for (const id of ids) {
     player.ai.drive = (me, cars, dt) => race.assist(me, drive(me, cars, dt));
     race.start([...bots.slice(0, 3), player, ...bots.slice(3)]);
     let t = 0, wall = 0;
-    while (t < 100 && !player.finished && !(race.finishers.length && race.time > race.finishers[0].finishTime + 6)) { race.fixedStep(IDLE, DT, IDLE); world.step(); t += DT; if (Math.abs(player.lat) > track.halfWidth - 0.2) wall += DT; }
+    while (t < 180 && !player.finished && !(race.finishers.length && race.time > race.finishers[0].finishTime + 6)) { race.fixedStep(IDLE, DT, IDLE); world.step(); t += DT; if (Math.abs(player.lat) > track.halfWidth - 0.2) wall += DT; }
     if (player.place === 1) wins++;
     places += player.place;
     const bot = race.standings.find((r) => !r.isPlayer);
-    rows.push(`P${player.place} you ${player.finished ? player.finishTime.toFixed(1) + 's' : `${((track.count * def.laps - player.progress) * track.step).toFixed(0)} m short`} (best ${player.best.toFixed(2)}, rec ${player.recovered}, wall ${((wall / t) * 100).toFixed(0)}%) | best bot ${bot.finished ? bot.finishTime.toFixed(1) : '…'}s (best ${bot.best.toFixed(2)}) | slips ${slips} | bot rec ${bots.map((b) => b.recovered).join('')}`);
+    rows.push(`P${player.place} you ${player.finished ? player.finishTime.toFixed(1) + 's' : `${((track.count * def.laps - player.progress) * track.step).toFixed(0)} m short`} (best ${player.best.toFixed(2)}, rec ${player.recovered}, wall ${((wall / t) * 100).toFixed(0)}%) | best bot ${bot.finished ? bot.finishTime.toFixed(1) : '…'}s (best ${bot.best.toFixed(2)}) | slips ${slips} | ${Object.entries(stunts).map(([k, n]) => `${k} ${n}`).join(' ')} | bot rec ${bots.map((b) => b.recovered).join('')}`);
     world.free();
   }
   console.log(`${id} ${difficulty} ${carId} ${track.length.toFixed(0)}m: proxy wins ${wins}/${racesArg}, average place ${(places / racesArg).toFixed(1)}\n  ${rows.join('\n  ')}`);

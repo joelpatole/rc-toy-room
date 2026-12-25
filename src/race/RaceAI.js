@@ -29,7 +29,10 @@ export class RaceAI {
     const N = track.count;
     const lat = cornerAccel(spec) * this.surfaceGrip * this.corner;
     const decel = 7 * p.brake * this.surfaceGrip;
-    const v = track.line.k.map((k) => Math.min(p.maxSpeed * 1.6, Math.sqrt(lat / Math.max(1e-3, k))));
+    // On a sky track the boosters throw cars far past their top speed: only bends slow them down.
+    // A steep bank carries part of the cornering force (only counted where a track asks for one)
+    const bank = (i) => (track.def.maxBank ? Math.abs(track.samples[i].b.y) * G * 0.8 : 0);
+    const v = track.line.k.map((k, i) => Math.min(track.def.sky ? 20 : p.maxSpeed * 1.6, Math.sqrt((lat + bank(i)) / Math.max(1e-3, k))));
     for (let pass = 0; pass < 2; pass++) {
       for (let i = N - 1; i >= 0; i--) {
         const next = v[(i + 1) % N];
@@ -74,7 +77,7 @@ export class RaceAI {
     const aimLat = Math.max(-room, Math.min(room, lineLat + this.offset));
 
     // ── Pure pursuit towards the aim point ──
-    const s = track.at(me.index + lookSteps);
+    const a = track.at(me.index + lookSteps), s = me.ride ? a : a.flat ?? a;
     const pos = me.sim.body.translation();
     const dx = s.p.x + s.b.x * aimLat - pos.x;
     const dz = s.p.z + s.b.z * aimLat - pos.z;

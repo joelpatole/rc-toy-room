@@ -4,7 +4,7 @@ import { RoomLevel } from '../levels/RoomLevel.js';
 import { ParkLevel } from '../levels/ParkLevel.js';
 import { KitchenLevel } from '../levels/KitchenLevel.js';
 import { IslandLevel } from '../levels/IslandLevel.js';
-import { SpeedwayLevel, NeonLevel, CanyonLevel } from '../levels/RaceLevel.js';
+import { SpeedwayLevel, NeonLevel, CanyonLevel, OrangeLevel } from '../levels/RaceLevel.js';
 import { Vehicle } from '../vehicles/Vehicle.js';
 import { CARS, REPLACED, carById } from '../vehicles/carCatalog.js';
 import { loadCarModels } from '../vehicles/ModelLoader.js';
@@ -27,7 +27,7 @@ const _v = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
-export const LEVELS = [RoomLevel, ParkLevel, KitchenLevel, IslandLevel, SpeedwayLevel, NeonLevel, CanyonLevel];
+export const LEVELS = [RoomLevel, ParkLevel, KitchenLevel, IslandLevel, SpeedwayLevel, NeonLevel, CanyonLevel, OrangeLevel];
 
 export class Game {
   async init() {

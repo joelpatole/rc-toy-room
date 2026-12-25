@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { stuntPath } from './stuntPath.js';
+import { NO_CAR_GROUPS } from '../physics/VehiclePhysics.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export const SAMPLE = 0.2; // metres between centre-line samples
@@ -14,11 +16,22 @@ const WALL_THICK = 0.06;
  *
  * Every sample is { p, t, b, n, k }: centre point, tangent, lateral (to the
  * driver's right), surface normal and signed curvature (+ = right-hander).
+ *
+ * Points may also hold loops, corkscrews and jumps (see stuntPath.js). Cars are
+ * guided through `guides`; `gaps` have no road at all. Samples of a guide also
+ * carry `flat`, the straight continuation of the road before it, so steering
+ * towards it makes sense.
  */
 export class Track {
   constructor(def) {
     this.def = def;
     this.halfWidth = def.width / 2;
+    this.guides = [];
+    this.gaps = [];
+    if (def.points.some((p) => !Array.isArray(p))) {
+      this.buildStunts(def);
+      return;
+    }
     const curve = new THREE.CatmullRomCurve3(def.points.map(([x, z, y = 0]) => new THREE.Vector3(x, y, z)), true, 'centripetal');
     curve.arcLengthDivisions = 2000;
     this.length = curve.getLength();
@@ -46,6 +59,82 @@ export class Track {
     });
     this.line = racingLine(this);
     this.pads = (def.pads ?? []).map((pad) => ({ i: Math.round(pad.at * N) % N, lat: pad.lat ?? 0, len: Math.round(1.1 / this.step), half: 0.32 }));
+  }
+
+  /** Same as above for a track with stunt pieces. */
+  buildStunts(def) {
+    const raw = stuntPath(def.points);
+    const s = [0];
+    raw.forEach((q, i) => s.push(s[i] + q.p.distanceTo(raw[(i + 1) % raw.length].p)));
+    this.length = s.at(-1);
+    this.count = Math.round(this.length / SAMPLE);
+    this.step = this.length / this.count;
+    const N = this.count, w = (i) => ((i % N) + N) % N;
+    const pts = [];
+    for (let i = 0, j = 0; i < N; i++) {
+      const at = i * this.step;
+      while (s[j + 1] < at) j++;
+      const a = raw[j], b = raw[(j + 1) % raw.length], f = (at - s[j]) / (s[j + 1] - s[j]);
+      const q = { ...a, p: a.p.clone().lerp(b.p, f) };
+      if (a.n) for (const v of ['t', 'n', 'b']) q[v] = (b[v] ? a[v].clone().lerp(b[v], f) : a[v].clone()).normalize();
+      pts.push(q);
+    }
+    const road = (i) => pts[w(i)].kind === 'road';
+    const k = smooth(pts.map((q, i) => (road(i - 3) && road(i) && road(i + 3) ? signedCurvature(pts[w(i - 3)].p, q.p, pts[w(i + 3)].p) : 0)), 6);
+    const max = def.maxBank ?? 0.3;
+    const roll = smooth(smooth(k.map((c) => THREE.MathUtils.clamp(c * (def.bank ?? 0.5), -max, max)), 14), 14);
+    this.samples = pts.map((q, i) => {
+      const p = q.p;
+      p.y += 0.03;
+      if (q.kind === 'guide') return { p, t: q.t, b: q.b, n: q.n, k: 0, kind: q.kind, piece: q.piece };
+      const t = pts[w(i + 1)].p.clone().sub(pts[w(i - 1)].p).normalize();
+      if (!road(i - 1) || !road(i + 1)) t.copy(road(i + 1) ? pts[w(i + 1)].p : p).sub(road(i + 1) ? p : pts[w(i - 1)].p).normalize();
+      const b = new THREE.Vector3().crossVectors(t, UP).normalize().applyAxisAngle(t, roll[i]);
+      return { p, t, b, n: new THREE.Vector3().crossVectors(b, t).normalize(), k: k[i], kind: q.kind, piece: q.piece };
+    });
+    for (let i = 0; i < N; i++) {
+      const c = this.samples[i];
+      if (c.kind === 'road' || this.samples[w(i - 1)].kind === c.kind) continue;
+      let e = i;
+      while (this.samples[w(e)].kind === c.kind) e++;
+      (c.kind === 'guide' ? this.guides : this.gaps).push({ a: i, b: e, piece: c.piece });
+    }
+    for (const g of this.guides) {
+      const from = this.at(g.a - 1);
+      for (let i = g.a; i < g.b; i++) this.samples[i].flat = { p: from.p.clone().addScaledVector(from.t, (i - g.a + 1) * this.step), t: from.t, b: from.b };
+    }
+    this.line = racingLine(this);
+    // A `wide` pad is a booster gate: it spans the road and throws harder (`cap` × top speed, at least `min` m/s)
+    this.pads = def.pads.map((pad) => {
+      const near = pad.before != null ? [...this.guides, ...this.gaps].sort((p, q) => p.a - q.a)[pad.before].a - Math.round((pad.gap ?? 2) / this.step) : Math.round(pad.at * N);
+      return { i: w(near), lat: pad.lat ?? 0, len: Math.round((pad.wide ? 1.4 : 1.1) / this.step), half: pad.wide ? this.halfWidth - 0.16 : 0.32, wide: !!pad.wide, cap: pad.cap, min: pad.min };
+    });
+  }
+
+  /** Runs of samples that have a normal road: [[from, to], …]. */
+  get roadRuns() {
+    const holes = [...this.guides, ...this.gaps].sort((p, q) => p.a - q.a);
+    if (!holes.length) return [[0, this.count]];
+    return holes.map((h, i) => [h.b, i + 1 < holes.length ? holes[i + 1].a : holes[0].a + this.count]);
+  }
+
+  /** The guide or gap holding sample `i`, if any. */
+  pieceAt(list, i) {
+    const m = ((i % this.count) + this.count) % this.count;
+    return list.find((g) => m >= g.a && m < g.b);
+  }
+
+  /** Last sample at or before `i` where a car can be put down: level road clear of stunts. */
+  safeIndex(i) {
+    if (!this.guides.length && !this.gaps.length) return i;
+    const clear = Math.round(1.2 / this.step), runUp = Math.round(8.5 / this.step);
+    // Never in front of a jump without enough road to get up to speed
+    const short = (j) => { const m = ((j % this.count) + this.count) % this.count; return this.gaps.some((g) => m > g.a - runUp && m < g.b); };
+    for (let d = 0; d < this.count; d++) {
+      const s = this.at(i - d);
+      if (s.n.y > 0.93 && Math.abs(s.t.y) < 0.2 && this.at(i - d + 2).kind === 'road' && this.at(i - d - clear).kind === 'road' && s.kind === 'road' && !short(i - d)) return i - d;
+    }
+    return i;
   }
 
   at(i) {
@@ -119,23 +208,30 @@ export class Track {
   }
 
   /** Barrier cross-section on one side (-1 left, +1 right). */
-  wallStrip(side, height) {
+  wallStrip(side, height, from = 0, to = this.count) {
     const a = side * this.halfWidth, c = side * (this.halfWidth + WALL_THICK);
     return this.strip((s) => {
       const q = (lat, h) => s.p.clone().addScaledVector(s.b, lat).addScaledVector(s.n, h);
       const pts = [q(a, -0.02), q(a, height), q(c, height), q(c, -0.02)];
       return side > 0 ? pts : pts.reverse();
-    });
+    }, from, to);
   }
 
-  /** Create the static colliders in a Rapier world. Returns { road, walls }. */
+  /** Create the static colliders in a Rapier world. Returns { roads, walls }. */
   addColliders(RAPIER, world) {
     const flags = RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES | RAPIER.TriMeshFlags.MERGE_DUPLICATE_VERTICES;
     const trimesh = (g, friction, restitution) => world.createCollider(
       RAPIER.ColliderDesc.trimesh(new Float32Array(g.attributes.position.array), new Uint32Array(g.index.array), flags).setFriction(friction).setRestitution(restitution));
-    const road = trimesh(this.ribbon(-this.halfWidth - WALL_THICK, this.halfWidth + WALL_THICK), 0.95, 0);
-    const walls = [-1, 1].map((side) => trimesh(this.wallStrip(side, WALL_HEIGHT), 0.05, 0.1));
-    return { road, walls };
+    const deck = (from, to) => trimesh(this.ribbon(-this.halfWidth - WALL_THICK, this.halfWidth + WALL_THICK, 0, { from, to }), 0.95, 0);
+    const roads = this.roadRuns.map(([a, b]) => deck(a, b));
+    const walls = this.roadRuns.flatMap(([a, b]) => [-1, 1].map((side) => trimesh(this.wallStrip(side, WALL_HEIGHT, a, b), 0.05, 0.1)));
+    // Guided pieces only carry the wheels: the chassis would dig into the curve
+    for (const g of this.guides) {
+      const c = deck(g.a, g.b);
+      c.setCollisionGroups(NO_CAR_GROUPS);
+      roads.push(c);
+    }
+    return { roads, walls };
   }
 
   /** True where another part of the track runs underneath sample `i` (a bridge). */
@@ -163,8 +259,12 @@ function racingLine(track) {
   const x = (j) => S[j].p.x + S[j].b.x * o[j];
   const z = (j) => S[j].p.z + S[j].b.z * o[j];
   const w = (a) => ((a % M) + M) % M;
+  // Cars come to the middle for the stunts
+  const near = Math.ceil(3 / track.step);
+  const fixed = idx.map((i) => track.guides.length + track.gaps.length > 0 && [-near, 0, near].some((d) => track.at(i + d).kind !== 'road'));
   for (let it = 0; it < 2500; it++) {
     for (let j = 0; j < M; j++) {
+      if (fixed[j]) continue;
       // Gauss-Seidel on the squared second difference
       const tx = (4 * (x(w(j - 1)) + x(w(j + 1))) - x(w(j - 2)) - x(w(j + 2))) / 6;
       const tz = (4 * (z(w(j - 1)) + z(w(j + 1))) - z(w(j - 2)) - z(w(j + 2))) / 6;
@@ -179,7 +279,8 @@ function racingLine(track) {
   }
   const sl = smooth(lat, 4);
   const pts = sl.map((l, i) => track.point(i, l));
-  const k = smooth(pts.map((p, i) => Math.abs(signedCurvature(pts[(i - 4 + N) % N], p, pts[(i + 4) % N]))), 3);
+  const road = (i) => (track.at(i).kind ?? 'road') === 'road';
+  const k = smooth(pts.map((p, i) => (road(i - 4) && road(i) && road(i + 4) ? Math.abs(signedCurvature(pts[(i - 4 + N) % N], p, pts[(i + 4) % N])) : 0)), 3);
   return { lat: sl, k };
 }
 
