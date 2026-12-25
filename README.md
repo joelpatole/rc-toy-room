@@ -52,7 +52,9 @@ Hiding places live in `src/gameplay/hunts.js`.
 
 You start 4th of 6. Bots drive cars from your category, with power matched to your
 car, so results come down to driving. They follow a computed racing line, brake for
-corners, overtake and use turbo pads. Pick Rookie, Pro or Legend in the garage.
+corners, overtake and use turbo pads. Pick Rookie, Pro, Legend or Impossible in the garage.
+On Impossible the rivals have cars as strong as yours and hardly lift for bends, but one
+with you right on its tail sooner or later makes a mistake: that is your chance.
 The settings are in `DIFFICULTIES` in `src/race/Race.js`. Lap records are saved in the browser.
 
 Races use a calmer set-up than the explore maps (`raceSpec()` in the same file): lower
@@ -122,7 +124,7 @@ npm run dev        # http://localhost:5173
 npm run build      # production build → dist/
 npm run preview    # serve dist/ locally
 node tools/sim-vehicle.mjs [carId]   # headless vehicle-physics tuning harness
-node tools/sim-race.mjs [track] [easy|pro|legend] [races] [carId]   # headless races, to tune the bots
+node tools/sim-race.mjs [track] [easy|pro|legend|impossible] [races] [carId]   # headless races, to tune the bots
 CASUAL=1 node tools/sim-race.mjs     # same with a slow-reacting key-tapping driver, to check the handling
 
 # rebuild the treasure and scenery models, or the R8 (needs Blender 4.x)

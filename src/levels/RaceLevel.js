@@ -21,8 +21,9 @@ const IDLE = { throttle: 0, steer: 0, brake: false, boost: false };
 const raceMissions = (parLap) => [
   { id: 'finish', icon: '🏁', title: 'Chequered Flag', desc: 'Finish a race', reward: 300, progress: ({ stats }) => (stats.finished ? 1 : 0) },
   { id: 'podium', icon: '🥉', title: 'On the Podium', desc: 'Finish in the top 3', reward: 800, progress: ({ stats }) => (stats.bestPlace <= 3 ? 1 : 0) },
-  { id: 'win', icon: '🏆', title: 'Winner!', desc: 'Win on Pro or Legend', reward: 2500, progress: ({ stats }) => (stats.proWin ? 1 : 0) },
-  { id: 'legend', icon: '👑', title: 'Living Legend', desc: 'Win on Legend difficulty', reward: 5000, progress: ({ stats }) => (stats.legendWin ? 1 : 0) },
+  { id: 'win', icon: '🏆', title: 'Winner!', desc: 'Win on Pro or harder', reward: 2500, progress: ({ stats }) => (stats.proWin ? 1 : 0) },
+  { id: 'legend', icon: '👑', title: 'Living Legend', desc: 'Win on Legend or Impossible', reward: 5000, progress: ({ stats }) => (stats.legendWin ? 1 : 0) },
+  { id: 'impossible', icon: '💀', title: 'Did the Impossible', desc: 'Win on Impossible. Tailgate rivals until they slip up', reward: 10000, progress: ({ stats }) => (stats.impossibleWin ? 1 : 0) },
   { id: 'lap', icon: '⏱', title: 'Hot Lap', desc: `Beat ${parLap.toFixed(1)} s for one lap`, reward: 1000,
     progress: ({ stats }) => (stats.bestLap <= parLap ? 1 : 0), label: ({ stats }) => (stats.bestLap < 999 ? `${stats.bestLap.toFixed(2)} s` : '—') },
   { id: 'pads', icon: '⚡', title: 'Turbo Hunter', desc: 'Hit 6 turbo pads in one race', reward: 500,
@@ -93,7 +94,7 @@ class RaceLevel {
   }
 
   freshStats() {
-    return { finished: false, bestPlace: 99, proWin: false, legendWin: false, bestLap: 999, pads: 0, lead: 0 };
+    return { finished: false, bestPlace: 99, proWin: false, legendWin: false, impossibleWin: false, bestLap: 999, pads: 0, lead: 0 };
   }
 
   // ───────────────────────── race lifecycle ─────────────────────────
@@ -111,6 +112,7 @@ class RaceLevel {
       onFinish: (car) => this.onFinish(car),
       onPad: (car) => { if (car.isPlayer) { g.stats.pads++; g.audio.booster(); g.cameraRig.addShake(0.01); } },
       onRecover: (car) => { if (car.isPlayer) g.cameraRig.snap(car); },
+      onSlip: (car) => g.ui.stunt(`😬 ${car.racer.name} slipped up!`, 0, '#7c3aed'),
     });
     const mine = g.vehicle.sim.spec = raceSpec(g.vehicle.spec);
     const rivals = CARS.filter((c) => c.category === mine.category && c.id !== mine.id);
@@ -181,8 +183,12 @@ class RaceLevel {
     this.newRecord = this.noteLap(car.laps.at(-1)) || car.best <= Number(localStorage.getItem(this.recordKey));
     s.finished = true;
     s.bestPlace = Math.min(s.bestPlace, car.place);
-    if (car.place === 1 && g.selection.difficulty !== 'easy') s.proWin = true;
-    if (car.place === 1 && g.selection.difficulty === 'legend') s.legendWin = true;
+    if (car.place === 1) {
+      const level = Object.keys(DIFFICULTIES).indexOf(g.selection.difficulty); // a win also counts for the easier levels
+      s.proWin ||= level >= 1;
+      s.legendWin ||= level >= 2;
+      s.impossibleWin ||= level >= 3;
+    }
     this.prize = PRIZES[car.place - 1];
     g.addScore(this.prize);
     if (car.place <= 3) { g.audio.mission(); g.confetti(car.root.position); } else g.audio.stunt();
