@@ -28,12 +28,21 @@ export function raceSpec(spec) {
   return s;
 }
 
-/** Bot pace presets: `power` scales the motor against the player's car, `corner` is cornering nerve. */
+/**
+ * Bot pace presets: `power` scales the motor against the player's car, `corner` is cornering nerve.
+ * `nerve` (optional) lets rivals crack: after about that many seconds with the
+ * player right behind it, a bot lifts off for a moment.
+ */
 export const DIFFICULTIES = {
   easy: { label: 'Rookie', power: 0.865, corner: 0.6, spread: 0.02, catchUp: 0.02, ease: 0.25 },
   pro: { label: 'Pro', power: 0.94, corner: 0.72, spread: 0.014, catchUp: 0.03, ease: 0.18 },
   legend: { label: 'Legend', power: 0.985, corner: 0.9, spread: 0.01, catchUp: 0.03, ease: 0.06 },
+  impossible: { label: 'Impossible', power: 1, corner: 0.92, spread: 0.006, catchUp: 0.04, ease: 0.12, nerve: 3.5 },
 };
+
+/** Pressure: how close behind (m) the player must be, and how long (s) a rattled bot lifts off. */
+const TAILGATE = 2.5;
+const SLIP = 1.1;
 
 /**
  * Bots drive the same kind of car as the player with a matched power-to-weight
@@ -63,10 +72,11 @@ export class Race {
     this.difficulty = DIFFICULTIES[difficulty];
     this.track = track;
     this.laps = laps;
-    this.events = events; // { onCount(n), onGo(), onLap(racer, time, best), onFinish(racer), onPad(racer), onRecover(racer) }
+    this.events = events; // { onCount(n), onGo(), onLap(racer, time, best), onFinish(racer), onPad(racer), onRecover(racer), onSlip(racer) }
     this.racers = [];
     this.state = 'grid';
     this.time = 0;
+    this.random = Math.random;
   }
 
   add(car, { name, isPlayer = false, ai = null, color = '#fff' }) {
@@ -88,7 +98,7 @@ export class Race {
       car.placeAt(g.position, g.yaw);
       car.boostEnergy = 60;
       car.sim.power = 1;
-      Object.assign(car, { index: g.index, progress: g.index, lat: 0, lapStart: 0, lap: 0, best: Infinity, laps: [], finished: false, finishTime: 0, stuck: 0, off: 0, wrongWay: 0, place: slot + 1, padTime: 0, maxProgress: g.index });
+      Object.assign(car, { index: g.index, progress: g.index, lat: 0, lapStart: 0, lap: 0, best: Infinity, laps: [], finished: false, finishTime: 0, stuck: 0, off: 0, wrongWay: 0, place: slot + 1, padTime: 0, maxProgress: g.index, slip: 0, heat: 0, nerve: this.newNerve() });
       car.ai && (car.ai.time = 0);
     });
     this.rank();
@@ -115,7 +125,10 @@ export class Race {
         input = car.ai.drive(car, this.racers, dt);
         if (car.finished) input = { ...input, boost: false, throttle: Math.min(input.throttle, 0.45) };
       } else if (go && car.isPlayer && !car.finished) input = this.assist(car, playerInput);
-      if (go && car.ai && !car.isPlayer) this.balance(car);
+      if (go && car.ai && !car.isPlayer) {
+        this.balance(car);
+        if (this.pressure(car, dt)) input = { ...input, throttle: Math.min(input.throttle, 0), boost: false };
+      }
       car.fixedUpdate(input, dt);
       if (!go) this.hold(car);
     }
@@ -162,6 +175,25 @@ export class Race {
     const D = this.difficulty;
     const gap = (p.progress - car.progress) * this.track.step; // + = the bot is behind
     car.sim.power = 1 + (gap > 0 ? Math.min(D.catchUp, gap * 0.006) : -Math.min(D.ease, Math.max(0, -gap - 2) * 0.009));
+  }
+
+  newNerve() {
+    return (this.difficulty.nerve ?? Infinity) * (0.6 + 0.8 * this.random());
+  }
+
+  /** The player's chance on the hardest level: a bot with the player on its tail makes a mistake. True while it does. */
+  pressure(car, dt) {
+    const p = this.player;
+    if (!this.difficulty.nerve || !p || car.finished) return false;
+    if (car.slip > 0) { car.slip -= dt; return true; }
+    const lead = (car.progress - p.progress) * this.track.step;
+    if (lead > 0 && lead < TAILGATE && this.time > 3) car.heat += dt;
+    if (car.heat < car.nerve) return false;
+    car.heat = 0;
+    car.nerve = this.newNerve();
+    car.slip = SLIP;
+    this.events.onSlip?.(car);
+    return true;
   }
 
   track_(car, dt) {
