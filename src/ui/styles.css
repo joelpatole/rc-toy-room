@@ -230,11 +230,12 @@ body.touch-on .missions ul { max-height: calc(100vh - 230px); }
 .tab.active[data-mode] { background: #f8fafc; color: #0f172a; }
 .tabs.modes .tab { padding: 10px; font-size: 15px; }
 .tabs.levels .tab { white-space: nowrap; padding: 9px 4px; font-size: 13px; }
-.tabs.diff { grid-template-columns: repeat(3, 1fr); }
+.tabs.diff { grid-template-columns: repeat(4, auto); }
 .tabs.diff .tab { padding: 8px 4px; font-size: 13px; }
 .tab.active[data-diff="easy"] { background: #22c55e; color: #052e13; }
 .tab.active[data-diff="pro"] { background: #f59e0b; color: #1c1003; }
 .tab.active[data-diff="legend"] { background: #dc2626; color: #fff; }
+.tab.active[data-diff="impossible"] { background: #7c3aed; color: #fff; }
 .garage-panel.left { gap: 10px; }
 .garage-panel.left > :not(.car-list) { flex: none; }
 

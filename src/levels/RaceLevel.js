@@ -3,6 +3,7 @@ import { loadKit } from '../world/ModelKit.js';
 import { Track } from '../race/Track.js';
 import { TRACKS } from '../race/tracks.js';
 import { TrackWorld, THEMES, skyMaterial } from '../race/TrackWorld.js';
+import { OrangeWorld } from '../race/OrangeWorld.js';
 import { Race, DIFFICULTIES, botSpec, raceSpec } from '../race/Race.js';
 import { RaceAI } from '../race/RaceAI.js';
 import { SURFACES } from '../physics/surfaces.js';
@@ -21,8 +22,9 @@ const IDLE = { throttle: 0, steer: 0, brake: false, boost: false };
 const raceMissions = (parLap) => [
   { id: 'finish', icon: '🏁', title: 'Chequered Flag', desc: 'Finish a race', reward: 300, progress: ({ stats }) => (stats.finished ? 1 : 0) },
   { id: 'podium', icon: '🥉', title: 'On the Podium', desc: 'Finish in the top 3', reward: 800, progress: ({ stats }) => (stats.bestPlace <= 3 ? 1 : 0) },
-  { id: 'win', icon: '🏆', title: 'Winner!', desc: 'Win on Pro or Legend', reward: 2500, progress: ({ stats }) => (stats.proWin ? 1 : 0) },
-  { id: 'legend', icon: '👑', title: 'Living Legend', desc: 'Win on Legend difficulty', reward: 5000, progress: ({ stats }) => (stats.legendWin ? 1 : 0) },
+  { id: 'win', icon: '🏆', title: 'Winner!', desc: 'Win on Pro or harder', reward: 2500, progress: ({ stats }) => (stats.proWin ? 1 : 0) },
+  { id: 'legend', icon: '👑', title: 'Living Legend', desc: 'Win on Legend or Impossible', reward: 5000, progress: ({ stats }) => (stats.legendWin ? 1 : 0) },
+  { id: 'impossible', icon: '💀', title: 'Did the Impossible', desc: 'Win on Impossible. Tailgate rivals until they slip up', reward: 10000, progress: ({ stats }) => (stats.impossibleWin ? 1 : 0) },
   { id: 'lap', icon: '⏱', title: 'Hot Lap', desc: `Beat ${parLap.toFixed(1)} s for one lap`, reward: 1000,
     progress: ({ stats }) => (stats.bestLap <= parLap ? 1 : 0), label: ({ stats }) => (stats.bestLap < 999 ? `${stats.bestLap.toFixed(2)} s` : '—') },
   { id: 'pads', icon: '⚡', title: 'Turbo Hunter', desc: 'Hit 6 turbo pads in one race', reward: 500,
@@ -39,8 +41,8 @@ class RaceLevel {
     this.game = game;
     this.id = this.constructor.id;
     this.def = TRACKS[this.id];
-    this.missions = [STAR_MISSION, ...raceMissions(this.constructor.parLap)];
-    this.cameraFar = 200;
+    this.missions = [STAR_MISSION, ...raceMissions(this.constructor.parLap), ...(this.constructor.extraMissions ?? [])];
+    this.cameraFar = this.constructor.cameraFar ?? 200;
     this.mapFloor = THEMES[this.id].map[0];
     this.bots = [];
   }
@@ -52,7 +54,8 @@ class RaceLevel {
     this.setupLighting();
     this.track = new Track(this.def);
     onProgress(0.4, 'Painting the kerbs…');
-    this.world = new TrackWorld(scene, physics, this.track, this.id, this.kit);
+    const World = this.constructor.World ?? TrackWorld;
+    this.world = new World(scene, physics, this.track, this.id, this.kit);
     this.bounds = this.world.bounds;
     this.mapShapes = [];
     this.props = null;
@@ -61,7 +64,8 @@ class RaceLevel {
     // Stars sit off the racing line: worth a detour, not free
     const N = this.track.count;
     this.starSpots = Array.from({ length: 10 }, (_, i) => {
-      const at = Math.round(((i + 0.55) / 10) * N);
+      let at = Math.round(((i + 0.55) / 10) * N);
+      while (this.track.at(at).kind === 'gap') at++;
       const ideal = this.track.line.lat[at % N];
       return this.track.point(at, (ideal > 0 ? -1 : 1) * (this.track.halfWidth - 0.35), 0.12);
     });
@@ -93,7 +97,7 @@ class RaceLevel {
   }
 
   freshStats() {
-    return { finished: false, bestPlace: 99, proWin: false, legendWin: false, bestLap: 999, pads: 0, lead: 0 };
+    return { finished: false, bestPlace: 99, proWin: false, legendWin: false, impossibleWin: false, bestLap: 999, pads: 0, lead: 0, tricks: 0 };
   }
 
   // ───────────────────────── race lifecycle ─────────────────────────
@@ -111,6 +115,8 @@ class RaceLevel {
       onFinish: (car) => this.onFinish(car),
       onPad: (car) => { if (car.isPlayer) { g.stats.pads++; g.audio.booster(); g.cameraRig.addShake(0.01); } },
       onRecover: (car) => { if (car.isPlayer) g.cameraRig.snap(car); },
+      onSlip: (car) => g.ui.stunt(`😬 ${car.racer.name} slipped up!`, 0, '#7c3aed'),
+      onStunt: (car, type) => this.onTrick(car, type),
     });
     const mine = g.vehicle.sim.spec = raceSpec(g.vehicle.spec);
     const rivals = CARS.filter((c) => c.category === mine.category && c.id !== mine.id);
@@ -133,6 +139,7 @@ class RaceLevel {
     g.vehicle.ai = null;
     g.stats.pads = 0;
     this.leadRun = 0;
+    this.tricks = 0;
     this.resultsAt = null;
     this.world.setLights(0);
     this.race.start([...this.bots.slice(0, PLAYER_SLOT), g.vehicle, ...this.bots.slice(PLAYER_SLOT)]);
@@ -143,6 +150,7 @@ class RaceLevel {
   onLeave() {
     this.removeBots();
     this.race = null;
+    this.game.vehicle.ride = null;
     this.game.ui.hideRace();
   }
 
@@ -158,6 +166,17 @@ class RaceLevel {
     const left = this.race.laps - car.lap;
     g.ui.stunt(left === 1 ? '🔔 Final lap!' : `Lap ${car.lap}: ${time.toFixed(2)} s`, 0, left === 1 ? '#dc2626' : '#0ea5e9');
     g.audio.countBeep(left === 1);
+  }
+
+  /** The player cleared a loop, corkscrew or jump. */
+  onTrick(car, type) {
+    if (!car.isPlayer || car.finished) return;
+    const g = this.game;
+    const [title, points] = { loop: ['➰ Loop the Loop!', 500], cork: ['🌀 Corkscrew!', 500], jump: ['🦈 Over the shark!', 400] }[type];
+    g.stats.tricks = Math.max(g.stats.tricks, ++this.tricks);
+    g.ui.stunt(title, points, '#ea580c');
+    g.addScore(points);
+    g.audio.stunt();
   }
 
   /** v2: laps from before the race cars were slowed down could never be beaten. */
@@ -181,8 +200,12 @@ class RaceLevel {
     this.newRecord = this.noteLap(car.laps.at(-1)) || car.best <= Number(localStorage.getItem(this.recordKey));
     s.finished = true;
     s.bestPlace = Math.min(s.bestPlace, car.place);
-    if (car.place === 1 && g.selection.difficulty !== 'easy') s.proWin = true;
-    if (car.place === 1 && g.selection.difficulty === 'legend') s.legendWin = true;
+    if (car.place === 1) {
+      const level = Object.keys(DIFFICULTIES).indexOf(g.selection.difficulty); // a win also counts for the easier levels
+      s.proWin ||= level >= 1;
+      s.legendWin ||= level >= 2;
+      s.impossibleWin ||= level >= 3;
+    }
     this.prize = PRIZES[car.place - 1];
     g.addScore(this.prize);
     if (car.place <= 3) { g.audio.mission(); g.confetti(car.root.position); } else g.audio.stunt();
@@ -267,4 +290,18 @@ export class CanyonLevel extends RaceLevel {
   static icon = '🌵';
   static blurb = 'Loose dirt, crests that throw you in the air, long hairpins.';
   static parLap = 28.0;
+}
+/** Loops, a corkscrew and a jump, high above the sea. */
+export class OrangeLevel extends RaceLevel {
+  static id = 'orange';
+  static label = 'Orange Rush';
+  static icon = '➰';
+  static blurb = 'A giant toy track over the sea: loops, a corkscrew and a shark to jump.';
+  static parLap = 56;
+  static cameraFar = 420;
+  static World = OrangeWorld;
+  static extraMissions = [
+    { id: 'tricks', icon: '🎪', title: 'Stunt Show', desc: 'Clear all 8 stunts in one race', reward: 2000,
+      progress: ({ stats }) => Math.min(1, stats.tricks / 8), label: ({ stats }) => `${Math.min(8, stats.tricks)}/8` },
+  ];
 }

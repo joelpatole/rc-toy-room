@@ -1,7 +1,7 @@
 # RC Toy Room — Real-Physics RC Racer
 
 A WebGL (three.js) + Rapier physics game: drive 1:10-scale RC supercars and
-off-road trucks around four maps to explore and three race circuits, picked from the garage.
+off-road trucks around four maps to explore and four race circuits, picked from the garage.
 
 **Explore** (stars, challenges and a treasure hunt on every map):
 
@@ -15,6 +15,8 @@ off-road trucks around four maps to explore and three race circuits, picked from
 - **Toy Speedway** — fast asphalt bends on the lawn.
 - **Neon Nights** — a night-time figure-eight with a flyover.
 - **Canyon Rally** — loose dirt, crests and hairpins.
+- **Orange Rush** — a 357 m toy track high above the sea: two loops, a corkscrew, a spiral
+  around a volcano, booster gates and a jump over a shark.
 
 The original single-file prototype is kept in `legacy/original.html`.
 
@@ -52,7 +54,9 @@ Hiding places live in `src/gameplay/hunts.js`.
 
 You start 4th of 6. Bots drive cars from your category, with power matched to your
 car, so results come down to driving. They follow a computed racing line, brake for
-corners, overtake and use turbo pads. Pick Rookie, Pro or Legend in the garage.
+corners, overtake and use turbo pads. Pick Rookie, Pro, Legend or Impossible in the garage.
+On Impossible the rivals have cars as strong as yours and hardly lift for bends, but one
+with you right on its tail sooner or later makes a mistake: that is your chance.
 The settings are in `DIFFICULTIES` in `src/race/Race.js`. Lap records are saved in the browser.
 
 Races use a calmer set-up than the explore maps (`raceSpec()` in the same file): lower
@@ -122,7 +126,8 @@ npm run dev        # http://localhost:5173
 npm run build      # production build → dist/
 npm run preview    # serve dist/ locally
 node tools/sim-vehicle.mjs [carId]   # headless vehicle-physics tuning harness
-node tools/sim-race.mjs [track] [easy|pro|legend] [races] [carId]   # headless races, to tune the bots
+node tools/sim-race.mjs [track] [easy|pro|legend|impossible] [races] [carId]   # headless races, to tune the bots
+node tools/plot-track.mjs <track> <out.svg>   # draws a track and checks its bends, slopes and clearances
 CASUAL=1 node tools/sim-race.mjs     # same with a slow-reacting key-tapping driver, to check the handling
 
 # rebuild the treasure and scenery models, or the R8 (needs Blender 4.x)
@@ -177,10 +182,12 @@ src/
     ParkLevel.js           park rules (water physics, pool/slide/pond stats, seesaw) + lighting
     KitchenLevel.js        kitchen map and rules
     IslandLevel.js         island terrain, sea, landmarks, crabs
-    RaceLevel.js           the three race levels: bots, prizes, records
+    RaceLevel.js           the four race levels: bots, prizes, records
   race/
     tracks.js, Track.js    circuit layouts → racing line, road and wall geometry
+    stuntPath.js           loops, corkscrews and jumps as pieces of a circuit
     TrackWorld.js          visuals and theme of each circuit
+    OrangeWorld.js         the orange toy track: road, stands, boosters, volcano, shark, islands
     Race.js                rules: countdown, laps, positions, recovery, difficulty
     RaceAI.js              bot driver
   core/

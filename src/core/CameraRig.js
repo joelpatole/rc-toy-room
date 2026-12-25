@@ -29,6 +29,7 @@ export class CameraRig {
     this.pilotPos = new THREE.Vector3(0, 1.55, 4.6);
     this.garageAngle = 0;
     this.shake = 0;
+    this.up = new THREE.Vector3(0, 1, 0);
 
     dom.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') return;
@@ -103,8 +104,25 @@ export class CameraRig {
     }
 
     const mode = this.mode.id;
+    // In a loop or corkscrew the whole view turns with the road
+    const ride = mode === 'pilot' ? null : vehicle.ride;
+    _dir.set(0, 1, 0);
+    if (ride) _dir.applyQuaternion(car.quaternion);
+    this.up.lerp(_dir, snap ? 1 : 1 - Math.exp(-dt * (ride ? 12 : 6))).normalize();
+    this.camera.up.copy(this.up);
     _target.copy(car.position);
-    if (mode === 'hood') {
+    if (ride && mode !== 'hood') {
+      const far = mode === 'far', T = ride.track;
+      const back = size * (far ? 4.6 : 2.6) + 0.35;
+      // Follow along the road itself, so the camera never cuts through the loop
+      const i = ride.i - back / T.step, n = Math.floor(i);
+      T.point(n, ride.lat * 0.7, size * (far ? 1.7 : 1) + 0.05, _desired).lerp(T.point(n + 1, ride.lat * 0.7, size * (far ? 1.7 : 1) + 0.05, _fwd), i - n);
+      this.pos.lerp(_desired, snap ? 1 : 1 - Math.exp(-dt * 16));
+      _fwd.set(size * 0.6, vehicle.spec.body.height * 0.6, 0).applyQuaternion(car.quaternion).add(_target);
+      this.look.lerp(_fwd, snap ? 1 : 1 - Math.exp(-dt * 20));
+      this.heading = T.yawAt(ride.g.b + 2);
+      this.camera.fov = 74;
+    } else if (mode === 'hood') {
       _q.copy(car.quaternion);
       _desired.set(size * 0.32, vehicle.spec.body.height * 0.55, 0).applyQuaternion(_q).add(car.position);
       _fwd.set(1, 0.02, 0).applyQuaternion(_q);
@@ -168,6 +186,7 @@ export class CameraRig {
     const c = vehicle.root.position;
     this.pos.set(c.x + Math.cos(this.garageAngle) * r, c.y + size * 0.7 + 0.05, c.z + Math.sin(this.garageAngle) * r);
     this.camera.position.copy(this.pos);
+    this.camera.up.copy(this.up.set(0, 1, 0));
     this.look.set(c.x, c.y + 0.02, c.z);
     this.camera.lookAt(this.look);
     this.camera.fov = 45;

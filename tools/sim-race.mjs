@@ -7,6 +7,9 @@
  * 90 ms, less nerve. Use it to judge how controllable the car is (wall = share
  * of the race spent touching a barrier). HANDSOFF=1 never steers at all, to
  * check that the steering aid does not drive the race by itself.
+ * EXPERT=1 is a very good player: 40 ms late and close to the car's limit.
+ * FIRST=n starts at race number n, so races can be split over processes.
+ * TUNE='{"power":1.01}' overrides the difficulty preset without editing it.
  */
 import RAPIER from '@dimforge/rapier3d-compat';
 import { CARS, carById } from '../src/vehicles/carCatalog.js';
@@ -47,7 +50,7 @@ class SimCar {
 let SURFACE = { grip: 1, drag: 0 };
 
 /** Human proxy: keys are on or off, everything arrives REACTION late, and the aim slowly wanders. */
-const REACTION = 0.06; // net of anticipation
+const REACTION = process.env.EXPERT ? 0.04 : 0.06; // net of anticipation
 function humanise(ai, rnd) {
   const queue = [];
   const base = ai.drive.bind(ai);
@@ -92,6 +95,8 @@ function mulberry(a) {
   return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+Object.assign(DIFFICULTIES[difficulty], JSON.parse(process.env.TUNE ?? '{}'));
+const FIRST = Number(process.env.FIRST ?? 0);
 const ids = a1 && a1 !== 'all' ? [a1] : Object.keys(TRACKS);
 for (const id of ids) {
   const def = TRACKS[id];
@@ -99,17 +104,20 @@ for (const id of ids) {
   SURFACE = SURFACES[def.surface ?? 'default'];
   let wins = 0, places = 0;
   const rows = [];
-  for (let n = 0; n < Number(racesArg); n++) {
+  for (let n = FIRST; n < FIRST + Number(racesArg); n++) {
     const rnd = mulberry(n * 977 + 13);
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     world.timestep = DT;
     world.createCollider(RAPIER.ColliderDesc.cuboid(60, 0.5, 60).setTranslation(0, -0.5, 0).setFriction(0.9));
     track.addColliders(RAPIER, world);
-    const race = new Race(track, def.laps, difficulty, { onRecover: (c) => { c.recovered++; if (process.env.TRACE) console.log(`  recover ${c.racer.name} t=${race.time.toFixed(1)} at=${((c.index % track.count) / track.count).toFixed(2)} lat=${c.lat.toFixed(2)} up=${c.sim.up().y.toFixed(2)}`); } });
+    let slips = 0;
+    const stunts = {};
+    const race = new Race(track, def.laps, difficulty, { onSlip: () => slips++, onStunt: (c, type) => { if (c.isPlayer) stunts[type] = (stunts[type] ?? 0) + 1; }, onRecover: (c) => { c.recovered++; if (process.env.TRACE) console.log(`  recover ${c.racer.name} t=${race.time.toFixed(1)} at=${((c.index % track.count) / track.count).toFixed(2)} lat=${c.lat.toFixed(2)} up=${c.sim.up().y.toFixed(2)}`); } });
+    race.random = mulberry(n * 31 + 7);
     const D = DIFFICULTIES[difficulty];
     const pspec = raceSpec(carById(carId));
     const player = race.add(new SimCar(world, pspec), { name: 'YOU', isPlayer: true });
-    player.ai = new RaceAI(track, pspec, { corner: (process.env.CASUAL ? 0.55 : 0.74) + 0.1 * rnd(), seed: n, surfaceGrip: SURFACE.grip, look: process.env.CASUAL ? 0.2 : 0.09 });
+    player.ai = new RaceAI(track, pspec, { corner: (process.env.CASUAL ? 0.55 : process.env.EXPERT ? 0.86 : 0.74) + 0.1 * rnd(), seed: n, surfaceGrip: SURFACE.grip, look: process.env.CASUAL ? 0.2 : 0.09 });
     if (process.env.HANDSOFF) player.ai.drive = () => ({ throttle: 1, steer: 0, brake: false, boost: false });
     else if (process.env.CASUAL) casual(player.ai, rnd);
     else if (!process.env.ROBOT) humanise(player.ai, rnd); // ROBOT=1: same driver as the bots, to compare the cars alone
@@ -125,11 +133,11 @@ for (const id of ids) {
     player.ai.drive = (me, cars, dt) => race.assist(me, drive(me, cars, dt));
     race.start([...bots.slice(0, 3), player, ...bots.slice(3)]);
     let t = 0, wall = 0;
-    while (t < 100 && !player.finished && !(race.finishers.length && race.time > race.finishers[0].finishTime + 6)) { race.fixedStep(IDLE, DT, IDLE); world.step(); t += DT; if (Math.abs(player.lat) > track.halfWidth - 0.2) wall += DT; }
+    while (t < 180 && !player.finished && !(race.finishers.length && race.time > race.finishers[0].finishTime + 6)) { race.fixedStep(IDLE, DT, IDLE); world.step(); t += DT; if (Math.abs(player.lat) > track.halfWidth - 0.2) wall += DT; }
     if (player.place === 1) wins++;
     places += player.place;
     const bot = race.standings.find((r) => !r.isPlayer);
-    rows.push(`P${player.place} you ${player.finished ? player.finishTime.toFixed(1) + 's' : `${((track.count * def.laps - player.progress) * track.step).toFixed(0)} m short`} (best ${player.best.toFixed(2)}, rec ${player.recovered}, wall ${((wall / t) * 100).toFixed(0)}%) | best bot ${bot.finished ? bot.finishTime.toFixed(1) : '…'}s (best ${bot.best.toFixed(2)}) | bot rec ${bots.map((b) => b.recovered).join('')}`);
+    rows.push(`P${player.place} you ${player.finished ? player.finishTime.toFixed(1) + 's' : `${((track.count * def.laps - player.progress) * track.step).toFixed(0)} m short`} (best ${player.best.toFixed(2)}, rec ${player.recovered}, wall ${((wall / t) * 100).toFixed(0)}%) | best bot ${bot.finished ? bot.finishTime.toFixed(1) : '…'}s (best ${bot.best.toFixed(2)}) | slips ${slips} | ${Object.entries(stunts).map(([k, n]) => `${k} ${n}`).join(' ')} | bot rec ${bots.map((b) => b.recovered).join('')}`);
     world.free();
   }
   console.log(`${id} ${difficulty} ${carId} ${track.length.toFixed(0)}m: proxy wins ${wins}/${racesArg}, average place ${(places / racesArg).toFixed(1)}\n  ${rows.join('\n  ')}`);

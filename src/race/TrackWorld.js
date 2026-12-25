@@ -29,6 +29,12 @@ export const THEMES = {
     wall: ['#a9713f', '#8a5a33'], kerb: ['#e7d3a8', '#b98a55'], map: ['rgba(200,130,80,0.55)', '#9a6238', '#ffe0b0'],
     ground: () => { const t = sandTexture().clone(); t.needsUpdate = true; t.repeat.set(26, 26); return std({ map: t, color: '#e8a574', roughness: 1 }); },
   },
+  // Built by OrangeWorld.js
+  orange: {
+    sky: ['#1b7fe0', '#c9ecff', '#5cc3dc'], fog: ['#c9ecff', 70, 230],
+    hemi: ['#e3f3ff', '#3f9db5', 1], sun: ['#fff3da', 3.1, [8, 16, 9]],
+    map: ['rgba(31,163,196,0.5)', '#ff6a13', '#fff1dc'],
+  },
 };
 
 export class TrackWorld extends Builder {
@@ -70,8 +76,8 @@ export class TrackWorld extends Builder {
   buildRoad() {
     const { track, theme, physics } = this;
     const hw = track.halfWidth;
-    const { road, walls } = track.addColliders(physics.RAPIER, physics.world);
-    physics.tag(road, { name: 'road', surface: track.def.surface ?? 'default' });
+    const { roads, walls } = track.addColliders(physics.RAPIER, physics.world);
+    for (const r of roads) physics.tag(r, { name: 'road', surface: track.def.surface ?? 'default' });
     for (const w of walls) physics.tag(w, { name: 'wall', noCamera: true });
 
     const surface = track.ribbon(-hw, hw, 0);
@@ -237,7 +243,7 @@ export class TrackWorld extends Builder {
     this.grandstand();
   }
 
-  grandstand() {
+  grandstand(y = 0) {
     const { track } = this;
     const p = track.point(4, track.halfWidth + 1.5);
     if (!this.clear(p.x, p.z, 0.6)) return;
@@ -267,7 +273,7 @@ export class TrackWorld extends Builder {
       }
     }
     const s = track.at(4);
-    g.position.set(p.x, 0, p.z);
+    g.position.set(p.x, y, p.z);
     g.rotation.y = Math.atan2(s.b.x, s.b.z);
     this.group.add(g);
   }
@@ -501,7 +507,7 @@ function signTexture(dir, neon) {
 
 function bannerTexture(id) {
   return canvasTexture(`banner-${id}`, 1024, 128, (ctx, w, h) => {
-    const cols = { speedway: ['#b91c1c', '#ffffff'], neon: ['#1e1b4b', '#67e8f9'], canyon: ['#7c2d12', '#fde68a'] }[id];
+    const cols = { speedway: ['#b91c1c', '#ffffff'], neon: ['#1e1b4b', '#67e8f9'], canyon: ['#7c2d12', '#fde68a'], orange: ['#1e3a8a', '#fde047'] }[id];
     ctx.fillStyle = cols[0];
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {
